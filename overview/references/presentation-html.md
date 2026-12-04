@@ -22,7 +22,7 @@ The template must preserve these viewer features:
 - Collapsible directories, collapsible file sections, and collapse/expand-all control.
 - Sticky file headers.
 - Per-file line numbers and code word-wrap toggle.
-- Copy controls for SHA-256, file code, and derived Markdown.
+- Copy controls for SHA-256, file code, the per-file Markdown block (heading, metadata comment, fenced code), and derived Markdown.
 - Light/dark theme toggle.
 - `Cmd/Ctrl+K` search dialog with path and source matching, arrow-key navigation, `Enter` to jump, and hit-line highlighting.
 
@@ -100,4 +100,4 @@ HTML output requires Node.js 20 or newer and npm. `overview.py` installs the `sh
 
 If `node` or `npm` is missing from `PATH`, or the install or helper fails, HTML generation stops with an error. There is no plain-text fallback.
 
-Each line is a block `.line` element. The helper removes inter-line newline nodes so lines do not double-space. Copy, search, and derived Markdown reconstruct line text by joining `.line` text with newlines.
+Each line is a block `.line` element. The helper removes inter-line newline nodes so lines do not double-space. Search and derived Markdown reconstruct line text by joining `.line` text with newlines. The code copy buttons copy the raw lines and the section Markdown block.

@@ -758,6 +758,39 @@
             return lines.join("\n");
         }
 
+        function metadataComment(section) {
+            const fields = [
+                `sha256=${section.dataset.sha256 || "-"}`,
+                `bytes=${section.dataset.bytes || "-"}`,
+                `type=${section.dataset.type || "text"}`,
+            ];
+            if (section.dataset.gitlink) fields.push(`gitlink=${section.dataset.gitlink}`);
+            fields.push(`scope=${section.dataset.scope || "untracked"}`);
+            return `<!-- ${fields.join(" ")} -->`;
+        }
+
+        function sectionMarkdown(section) {
+            const path = section.dataset.path || "";
+            const heading = `## ${markdownCodeSpan(displayMarkdownPath(path))}`;
+            const metaLine = metadataComment(section);
+            const placeholder = section.querySelector(".placeholder");
+            if (placeholder) {
+                return `${heading}\n${metaLine}\n\n<!-- ${placeholder.textContent} -->`;
+            }
+            const code = section.querySelector(".code-wrap code");
+            const lines = code
+                ? Array.from(code.querySelectorAll(".line"))
+                    .map((line) => line.textContent)
+                : [];
+            const body = lines.join("\n");
+            const runs = body.match(/`+/g) || [];
+            const longest = Math.max(0, ...runs.map((run) => run.length));
+            const ticks = "`".repeat(Math.max(3, longest + 1));
+            const language = section.querySelector(".code-label")?.textContent.trim() || "text";
+            const content = body ? `${body}\n` : "";
+            return `${heading}\n${metaLine}\n\n${ticks}${language}\n${content}${ticks}`;
+        }
+
         function derivedMarkdown() {
             if (markdownCache !== null) return markdownCache;
             const sections = Array.from(document.querySelectorAll("section.section"));
@@ -773,34 +806,7 @@
                     break;
                 }
             }
-            const sectionTexts = sections.map((section) => {
-                const path = section.dataset.path || "";
-                const heading = `## ${markdownCodeSpan(displayMarkdownPath(path))}`;
-                const metadata = [
-                    `sha256=${section.dataset.sha256 || "-"}`,
-                    `bytes=${section.dataset.bytes || "-"}`,
-                    `type=${section.dataset.type || "text"}`,
-                ];
-                if (section.dataset.gitlink) metadata.push(`gitlink=${section.dataset.gitlink}`);
-                metadata.push(`scope=${section.dataset.scope || "untracked"}`);
-                const metaLine = `<!-- ${metadata.join(" ")} -->`;
-                const placeholder = section.querySelector(".placeholder");
-                if (placeholder) {
-                    return `${heading}\n${metaLine}\n\n<!-- ${placeholder.textContent} -->`;
-                }
-                const code = section.querySelector(".code-wrap code");
-                const lines = code
-                    ? Array.from(code.querySelectorAll(".line"))
-                        .map((line) => line.textContent)
-                    : [];
-                const body = lines.join("\n");
-                const runs = body.match(/`+/g) || [];
-                const longest = Math.max(0, ...runs.map((run) => run.length));
-                const ticks = "`".repeat(Math.max(3, longest + 1));
-                const language = section.querySelector(".code-label")?.textContent.trim() || "text";
-                const content = body ? `${body}\n` : "";
-                return `${heading}\n${metaLine}\n\n${ticks}${language}\n${content}${ticks}`;
-            });
+            const sectionTexts = sections.map((section) => sectionMarkdown(section));
             const titlePrefix = "Project - ";
             const name = document.title.startsWith(titlePrefix)
                 ? document.title.slice(titlePrefix.length)
@@ -841,10 +847,11 @@
 
         for (const button of document.querySelectorAll(".code-copy")) {
             button.addEventListener("click", async () => {
-                const code = button.closest(".code-wrap").querySelector("code");
-                const text = Array.from(code.querySelectorAll(".line"))
-                    .map((line) => line.textContent)
-                    .join("\n");
+                const text = button.dataset.copy === "markdown"
+                    ? sectionMarkdown(button.closest("section.section"))
+                    : Array.from(button.closest(".code-wrap").querySelectorAll(".line"))
+                        .map((line) => line.textContent)
+                        .join("\n");
                 flash(button, await writeClipboard(text));
             });
         }

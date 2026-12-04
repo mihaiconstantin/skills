@@ -1604,7 +1604,10 @@ class HtmlFormat(object):
                 f'<button class="code-wrap-toggle" type="button" '
                 f'aria-pressed="false">wrap</button>'
                 f'<button class="code-copy" type="button" '
-                f'data-idle="copy">copy</button></span></div>'
+                f'data-copy="code" data-idle="copy code">copy code</button>'
+                f'<button class="code-copy" type="button" '
+                f'data-copy="markdown" data-idle="copy markdown">copy markdown</button>'
+                f'</span></div>'
                 f'<pre class="shiki highlight"><code>{code}</code></pre>'
                 f'</div>'
             )
