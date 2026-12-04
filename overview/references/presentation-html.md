@@ -1,0 +1,103 @@
+# HTML output
+
+This file implements [content-model.md](content-model.md). It owns `html` serialization only.
+
+## Output path
+
+The default output path is defined by the `html` row in [../SKILL.md](../SKILL.md).
+
+## Template
+
+The renderer uses [../templates/overview.html](../templates/overview.html).
+
+The template owns the page shell, theme CSS variables, sidebar, viewer script, and search dialog.
+
+## Viewer features
+
+The template must preserve these viewer features:
+
+- Scrollable and collapsible sidebar.
+- Sidebar file-path filter.
+- Persistent directory tree with scroll synchronization and active-section indicator.
+- Collapsible directories, collapsible file sections, and collapse/expand-all control.
+- Sticky file headers.
+- Per-file line numbers and code word-wrap toggle.
+- Copy controls for SHA-256, file code, and derived Markdown.
+- Light/dark theme toggle.
+- `Cmd/Ctrl+K` search dialog with path and source matching, arrow-key navigation, `Enter` to jump, and hit-line highlighting.
+
+## Document
+
+The first line is the HTML doctype.
+
+The generation metadata comment appears immediately after `<body>`:
+
+```text
+<!-- overview format=2 head=<head> generated=<time> files=<count> [excludes=<list>] [exclude_paths=<list>] -->
+```
+
+Exclusion lists are percent-encoded and comma-separated.
+
+The template also contains `%%OVERVIEW_*%%` tokens. Rendering uses single-pass substitution, so literal token text inside substituted values (such as source sections) is never processed again.
+
+## Tree
+
+The sidebar tree is `<nav class="tree">` with nested `<ul>` elements. Each directory is a `<details open>` element with a `<summary>`. Each file is `<a class="file-link" href="#<section id>">`, where the fragment matches its section `id`.
+
+## Sections
+
+Each section is a `<section class="section">` element with these attributes:
+
+```text
+id="<section id>" data-path="<relative path>" data-sha256="<hash>" data-bytes="<bytes>" data-type="<type>" data-scope="<scope>" [data-gitlink="<oid>"]
+```
+
+The section contains a sticky file header, metadata badges, a collapse control, and a source or placeholder body.
+
+The rendered metadata badges are:
+
+- `sha256`: first 12 characters of the SHA-256 hash, or `-` when no bytes exist, with a copy control.
+- `bytes`: byte length, or `-` when no bytes exist.
+- `type`: source type.
+- `scope`: tracked, untracked, or ignored.
+- `lang`: detected language.
+
+## Placeholder
+
+A placeholder section contains:
+
+```html
+<div class="placeholder">TEXT</div>
+```
+
+`TEXT` is the canonical placeholder text from [content-model.md](content-model.md#placeholders). The HTML serializer escapes it inside the element.
+
+## Parse contract
+
+`overview.py` parses this serialization during `--check` and `--update`. Preserve these structures:
+
+- A single `<title>Project - <folder name></title>`: `HtmlFormat.parse()` reads the project name from it. If absent, it falls back to `repository`.
+- Exactly one `<!-- overview ... -->` metadata comment: parsing fails without it, and its `files=<count>` must equal the number of sections.
+- Every `<section ...>` element in the document is parsed as a file section, regardless of `class`. Never use `<section>` for non-file template chrome. Never nest `<section>` tags. The parser matches the first closing `</section>`.
+- One `<div class="placeholder">TEXT</div>` per placeholder section. Do not nest elements inside it. Placeholder extraction stops at the first `</div>`.
+- All section attributes must be double-quoted. Every section has `data-path`, `data-sha256`, `data-bytes`, `data-type`, and `data-scope`. `data-gitlink` is optional. Parsing fails if `data-path`, `data-type`, or `data-scope` is missing or invalid. False staleness results from missing or unquoted `data-sha256` or `data-bytes`. False staleness also results from missing or unquoted `data-gitlink` on a submodule.
+
+## Derived Markdown
+
+The template provides a second, viewer-only Markdown export. It is derived from the rendered DOM, not from [presentation-md.md](presentation-md.md) (`md` mode).
+
+- The sidebar `Markdown` link opens the derived text as a raw `text/plain` document in a new tab (`target="_blank"`).
+- The `Copy Markdown` button in the hero actions copies the same derived text to the clipboard.
+- Both use one template-local function.
+
+This export is intended for quick copy and paste. It is best effort and is not a canonical serialization, does not guarantee byte-for-byte equality with [presentation-md.md](presentation-md.md), and must not import or depend on the Markdown format.
+
+## Syntax highlighting
+
+HTML output uses [highlight_shiki.mjs](../scripts/highlight_shiki.mjs), a batched Node helper. It loads Shiki once per invocation with the `github-light` and `github-dark` themes, loads only the distinct languages needed for the batch, and maps unsupported languages to `text`.
+
+HTML output requires Node.js 20 or newer and npm. `overview.py` installs the `shiki` package into a temporary directory for the run, invokes the helper with that directory as its module root, and removes the directory afterwards. Nothing is installed in the target repository.
+
+If `node` or `npm` is missing from `PATH`, or the install or helper fails, HTML generation stops with an error. There is no plain-text fallback.
+
+Each line is a block `.line` element. The helper removes inter-line newline nodes so lines do not double-space. Copy, search, and derived Markdown reconstruct line text by joining `.line` text with newlines.

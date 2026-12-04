@@ -1,0 +1,875 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Project - %%OVERVIEW_TITLE%%</title>
+    <script>
+        (() => {
+            const root = document.documentElement;
+            let saved = null;
+            try {
+                saved = localStorage.getItem("overview-theme");
+            } catch {}
+            const dark = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches;
+            root.dataset.theme = saved === "light" || saved === "dark" ? saved : (dark ? "dark" : "light");
+        })();
+    </script>
+    <style>
+        :root {
+            color-scheme: light;
+            --bg: #ffffff;
+            --surface: #ffffff;
+            --surface-2: #f5f7fa;
+            --border: #dfe5ec;
+            --fg: #152031;
+            --muted: #5e6b7d;
+            --accent: #2f6fed;
+            --accent-soft: #eef4ff;
+            --code-bg: #ffffff;
+            --code-bar: #f8fafc;
+            --sidebar: #ffffff;
+            --sidebar-2: #f7f9fc;
+            --sidebar-fg: #1b2635;
+            --sidebar-muted: #67778b;
+            --sidebar-border: #e3e8ef;
+            --hover: rgba(15, 23, 37, .05);
+            --shadow: 0 10px 30px rgba(20, 30, 50, .06);
+            --radius: 10px;
+        }
+        :root[data-theme="dark"] {
+            color-scheme: dark;
+            --bg: #0c121c;
+            --surface: #111a28;
+            --surface-2: #172232;
+            --border: #26364c;
+            --fg: #e6edf7;
+            --muted: #96a7bd;
+            --accent: #6f9dff;
+            --accent-soft: #1a2b47;
+            --code-bg: #0e1622;
+            --code-bar: #0b121c;
+            --sidebar: #080d15;
+            --sidebar-2: #0d1521;
+            --sidebar-fg: #dce6f3;
+            --sidebar-muted: #7d90aa;
+            --sidebar-border: #1d2a3d;
+            --hover: rgba(255, 255, 255, .06);
+            --shadow: 0 10px 30px rgba(0, 0, 0, .35);
+        }
+        * { box-sizing: border-box; }
+        [hidden] { display: none !important; }
+        html, body { height: 100%; }
+        body {
+            margin: 0;
+            font-family: Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+            background: var(--bg);
+            color: var(--fg);
+            -webkit-font-smoothing: antialiased;
+        }
+        code, pre, .mono { font-family: "SFMono-Regular", ui-monospace, Menlo, Consolas, "Liberation Mono", monospace; }
+        .layout { display: grid; grid-template-columns: 312px minmax(0, 1fr); height: 100vh; overflow: hidden; }
+        .layout.sidebar-collapsed { grid-template-columns: 0 minmax(0, 1fr); }
+        .layout.sidebar-collapsed .sidebar { visibility: hidden; }
+        .sidebar {
+            display: flex; flex-direction: column; min-height: 0;
+            background: var(--sidebar); color: var(--sidebar-fg);
+            border-right: 1px solid var(--sidebar-border);
+        }
+        .brand {
+            display: flex; align-items: center; gap: 11px;
+            padding: 18px 16px 15px; border-bottom: 1px solid var(--sidebar-border);
+        }
+        .brand-text { flex: 1; min-width: 0; }
+        .brand-mark {
+            width: 34px; height: 34px; border-radius: 9px; flex: 0 0 auto;
+            display: grid; place-items: center;
+            background: linear-gradient(145deg, #2f6fed, #7aa2ff);
+            color: #fff; font-size: 11px; font-weight: 750; letter-spacing: .06em;
+        }
+        .brand-title { font-size: 14px; font-weight: 700; letter-spacing: -.01em; }
+        .brand-sub { margin-top: 2px; font-size: 11px; color: var(--sidebar-muted); }
+        .theme-toggle, .sidebar-toggle {
+            flex: 0 0 auto; border: 1px solid var(--sidebar-border); border-radius: 7px;
+            background: var(--sidebar-2); color: var(--sidebar-fg);
+            font-family: inherit; font-size: 10.5px; font-weight: 600;
+            padding: 5px 8px; cursor: pointer;
+        }
+        .theme-toggle:hover, .sidebar-toggle:hover { border-color: var(--sidebar-muted); }
+        .sidebar-toggle { padding-inline: 7px; }
+        .sidebar-open {
+            position: fixed; top: 12px; left: 12px; z-index: 20;
+            border: 1px solid var(--sidebar-border); border-radius: 7px;
+            background: var(--surface); color: var(--fg); box-shadow: var(--shadow);
+            font-family: inherit; font-size: 11px; font-weight: 650;
+            padding: 7px 10px; cursor: pointer;
+        }
+        .search { padding: 12px 12px 8px; }
+        .search input {
+            width: 100%; border: 1px solid var(--sidebar-border); border-radius: 8px;
+            background: var(--sidebar-2); color: var(--sidebar-fg);
+            padding: 8px 10px; font-size: 12px; outline: none;
+        }
+        .search input::placeholder { color: var(--sidebar-muted); }
+        .search input:focus { border-color: #4f7ed8; box-shadow: 0 0 0 2px rgba(79, 126, 216, .18); }
+        .search-open {
+            width: 100%; margin-top: 7px; border: 1px solid var(--sidebar-border); border-radius: 7px;
+            background: transparent; color: var(--sidebar-muted); font-family: inherit;
+            font-size: 10.5px; font-weight: 600; padding: 5px 8px; cursor: pointer;
+            display: flex; align-items: center; justify-content: space-between;
+        }
+        .search-open:hover { color: var(--sidebar-fg); background: var(--hover); }
+        .source-actions .search-open { width: auto; margin-top: 0; gap: 6px; }
+        .search-open kbd {
+            border: 1px solid var(--sidebar-border); border-radius: 4px;
+            background: var(--sidebar-2); font-family: inherit; font-size: 9px; padding: 1px 4px;
+        }
+        .tree { flex: 1; overflow: auto; padding: 4px 8px 16px; }
+        .tree ul { list-style: none; margin: 0; padding: 0 0 0 13px; }
+        .tree > ul { padding-left: 0; }
+        .tree li { margin: 1px 0; }
+        .tree details > summary {
+            list-style: none; cursor: pointer; user-select: none;
+            display: flex; align-items: center; gap: 6px;
+            padding: 4px 7px; border-radius: 6px;
+            color: var(--sidebar-fg); font-size: 12px; font-weight: 600;
+        }
+        .tree details > summary::-webkit-details-marker { display: none; }
+        .tree details > summary::before { content: "▸"; color: var(--sidebar-muted); font-size: 10px; width: 10px; }
+        .tree details[open] > summary::before { content: "▾"; }
+        .tree details > summary:hover { background: var(--hover); }
+        .tree a {
+            display: block; padding: 4px 7px 4px 23px; border-radius: 6px;
+            color: var(--sidebar-fg); text-decoration: none; font-size: 12px;
+            white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+        }
+        .tree a:hover { background: var(--hover); color: var(--sidebar-fg); }
+        .tree a.active { background: var(--accent); color: #fff; }
+        .empty { padding: 10px 14px 14px; color: var(--sidebar-muted); font-size: 11px; }
+        .side-foot {
+            border-top: 1px solid var(--sidebar-border); padding: 10px 14px 13px;
+            display: flex; align-items: center; justify-content: space-between; gap: 8px;
+            font-size: 10.5px; color: var(--sidebar-muted);
+        }
+        .side-foot code { color: var(--sidebar-fg); }
+        .side-foot a { color: var(--accent); text-decoration: none; }
+        .side-foot a:hover { text-decoration: underline; }
+        main { overflow: auto; min-width: 0; scroll-behavior: smooth; }
+        .hero { padding: 38px 46px 26px; max-width: 1260px; margin: 16px auto 0; border-bottom: 1px solid var(--border); }
+        .eyebrow { font-size: 10px; font-weight: 750; letter-spacing: .13em; text-transform: uppercase; color: var(--accent); }
+        h1 { margin: 8px 0 8px; font-size: clamp(24px, 3vw, 34px); line-height: 1.1; letter-spacing: -.025em; }
+        .hero-copy { max-width: 760px; margin: 10px 0 0; color: var(--muted); font-size: 13px; line-height: 1.6; }
+        .hero-meta {
+            display: flex; flex-wrap: wrap; align-items: center; gap: 7px 17px;
+            margin-top: 14px; color: var(--muted); font-size: 11.5px;
+        }
+        .hero-meta strong { color: var(--fg); font-weight: 650; }
+        .hero-meta code { color: var(--fg); background: var(--surface-2); padding: 2px 5px; border-radius: 4px; font-size: 10.5px; }
+        .source-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 14px; }
+        .source-actions button { height: 28px; }
+        .source-copy, .code-copy, .code-wrap-toggle {
+            border: 1px solid var(--border); border-radius: 6px;
+            background: var(--surface); color: var(--muted);
+            font-family: inherit; font-size: 10.5px; font-weight: 600;
+            padding: 3px 7px; cursor: pointer;
+        }
+        .source-copy { padding: 6px 10px; font-size: 11.5px; }
+        .source-copy:hover, .code-copy:hover, .code-wrap-toggle:hover { color: var(--fg); border-color: var(--muted); }
+        .content { padding: 0 46px 90px; max-width: 1260px; margin-inline: auto; }
+        .section { padding: 20px 0 30px; border-bottom: 1px solid var(--border); scroll-margin-top: 10px; }
+        .section:last-child { border-bottom: 0; }
+        .file-head {
+            position: sticky; top: 0; z-index: 3;
+            padding: 10px 0 10px; margin-bottom: 14px;
+            background: var(--bg); border-bottom: 1px solid var(--border);
+        }
+        .file-head-row { display: flex; align-items: center; gap: 7px; }
+        .file-head h2 {
+            margin: 0; font-family: "SFMono-Regular", ui-monospace, Menlo, Consolas, monospace;
+            font-size: 13.5px; line-height: 1.4; font-weight: 650; word-break: break-word;
+        }
+        .file-toggle {
+            flex: 0 0 auto; width: 20px; height: 20px; padding: 0;
+            display: inline-flex; align-items: center; justify-content: center;
+            border: 1px solid var(--border);
+            border-radius: 5px; background: var(--surface); color: var(--muted);
+            font-family: inherit; font-size: 13px; line-height: 1; cursor: pointer;
+        }
+        .file-toggle:hover { color: var(--fg); border-color: var(--muted); }
+        .section.is-collapsed .file-body { display: none; }
+        .badges { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 7px; }
+        .badge {
+            display: inline-flex; align-items: center; gap: 5px;
+            padding: 2px 7px; border: 1px solid var(--border); border-radius: 999px;
+            background: var(--surface-2); color: var(--muted); font-size: 10.5px; line-height: 1.5;
+        }
+        .badge-label { color: var(--muted); font-size: 9px; font-weight: 750; letter-spacing: .07em; text-transform: uppercase; }
+        .badge code { color: var(--fg); background: transparent; font-size: 10.5px; }
+        .badge.sha { padding-right: 4px; }
+        .copy {
+            border: 1px solid var(--border); border-radius: 5px; background: var(--surface);
+            color: var(--muted); font-size: 9.5px; font-family: inherit; padding: 1px 5px; cursor: pointer;
+        }
+        .copy:hover { color: var(--fg); border-color: var(--muted); }
+        .code-wrap {
+            border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden;
+            background: var(--code-bg); box-shadow: var(--shadow);
+        }
+        .code-bar {
+            display: flex; align-items: center; justify-content: space-between; gap: 8px;
+            padding: 5px 9px; border-bottom: 1px solid var(--border); background: var(--code-bar);
+        }
+        .code-label { color: var(--muted); font-size: 9px; font-weight: 750; letter-spacing: .08em; text-transform: uppercase; }
+        .code-actions { display: flex; align-items: center; gap: 6px; }
+        .code-wrap .shiki {
+            margin: 0; padding: 15px 17px 15px 0; overflow: auto;
+            background: var(--code-bg) !important;
+            border: 0; border-radius: 0;
+            font-size: 12.5px; line-height: 1.55; tab-size: 4;
+            counter-reset: line;
+        }
+        .code-wrap .shiki code { display: block; white-space: pre; }
+        .code-wrap.is-wrapped .shiki code { white-space: pre-wrap; overflow-wrap: anywhere; }
+        .code-wrap .line {
+            display: block; position: relative; padding-left: 3.4em; min-height: 1.55em;
+        }
+        .code-wrap .line::before {
+            counter-increment: line; content: counter(line);
+            position: absolute; top: 0; left: 0; width: 2.5em; height: 19.375px;
+            display: flex; align-items: center; justify-content: flex-end;
+            color: var(--muted); opacity: .65; font-size: 10.5px;
+            user-select: none;
+        }
+        .code-wrap .line.search-hit {
+            background: var(--accent-soft);
+            box-shadow: inset 3px 0 0 var(--accent);
+        }
+        .code-wrap:not(.is-wrapped) .line.search-hit { width: max-content; min-width: 100%; }
+        .placeholder {
+            padding: 14px 16px; border: 1px dashed var(--border); border-radius: var(--radius);
+            background: var(--surface); color: var(--muted); font-size: 12px;
+        }
+        .section.current .file-head::before {
+            content: ""; position: absolute; top: 0; bottom: 0; left: -12px;
+            width: 3px; background: var(--accent);
+        }
+        #search-dialog {
+            width: min(680px, calc(100vw - 32px)); max-height: min(72vh, 680px);
+            padding: 0; border: 1px solid var(--border); border-radius: 12px;
+            background: var(--surface); color: var(--fg); box-shadow: 0 24px 80px rgba(0, 0, 0, .22);
+        }
+        #search-dialog::backdrop { background: rgba(5, 12, 22, .42); }
+        .search-dialog-head { display: flex; align-items: center; gap: 8px; padding: 12px; border-bottom: 1px solid var(--border); }
+        #search-input {
+            flex: 1; min-width: 0; border: 1px solid var(--border); border-radius: 8px;
+            background: var(--surface-2); color: var(--fg);
+            padding: 10px 12px; font-family: inherit; font-size: 14px; outline: none;
+        }
+        #search-input:focus { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent-soft); }
+        .search-close {
+            border: 1px solid var(--border); border-radius: 7px; background: var(--surface);
+            color: var(--muted); font-family: inherit; font-size: 10.5px; font-weight: 650;
+            padding: 6px 8px; cursor: pointer;
+        }
+        .search-close:hover { color: var(--fg); }
+        .search-results { max-height: 56vh; overflow: auto; padding: 6px; }
+        .search-result {
+            display: block; width: 100%; text-align: left; border: 0; border-radius: 8px;
+            background: transparent; color: var(--fg); font-family: inherit; padding: 8px 10px; cursor: pointer;
+        }
+        .search-result:hover, .search-result[data-active="true"] { background: var(--accent-soft); }
+        .search-result-path { display: block; font-family: "SFMono-Regular", ui-monospace, Menlo, Consolas, monospace; font-size: 11px; font-weight: 650; }
+        .search-result-snippet { display: block; margin-top: 3px; color: var(--muted); font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .search-hint { margin: 0; padding: 18px 12px; color: var(--muted); font-size: 12px; }
+        @media (max-width: 900px) {
+            .layout { grid-template-columns: 1fr; height: auto; overflow: visible; }
+            .layout.sidebar-collapsed { grid-template-columns: 1fr; }
+            .layout.sidebar-collapsed .sidebar { display: none; }
+            .sidebar { max-height: 42vh; border-right: 0; border-bottom: 1px solid var(--sidebar-border); }
+            .tree { max-height: 26vh; }
+            main { overflow: visible; }
+            .hero { padding: 26px 22px 20px; }
+            .content { padding: 0 22px 60px; }
+            .sidebar-open { top: 8px; left: 8px; }
+        }
+        :root[data-theme="dark"] .code-wrap .shiki span[style*="--shiki-dark"] {
+            color: var(--shiki-dark) !important;
+            font-style: var(--shiki-dark-font-style, inherit) !important;
+            font-weight: var(--shiki-dark-font-weight, inherit) !important;
+            text-decoration: var(--shiki-dark-text-decoration, inherit) !important;
+        }
+        .code-wrap .shiki { background: var(--code-bg) !important; }
+    </style>
+</head>
+<body>
+%%OVERVIEW_HEADER%%
+<div class="layout" id="layout">
+    <aside class="sidebar" id="sidebar">
+        <div class="brand">
+            <div class="brand-mark">OV</div>
+            <div class="brand-text">
+                <div class="brand-title">%%OVERVIEW_TITLE%%</div>
+                <div class="brand-sub">%%OVERVIEW_FILES%% files · %%OVERVIEW_TEXT%% text</div>
+            </div>
+            <button class="theme-toggle" id="theme-toggle" type="button">Light</button>
+            <button class="sidebar-toggle" id="sidebar-toggle" type="button" aria-expanded="true" aria-controls="sidebar" title="Collapse file tree">‹</button>
+        </div>
+        <div class="search">
+            <input id="filter" type="search" placeholder="Filter files…" autocomplete="off" spellcheck="false" aria-label="Filter files">
+        </div>
+        <nav class="tree" aria-label="Files">%%OVERVIEW_TREE%%</nav>
+        <div class="empty" id="empty" hidden>No files match that filter.</div>
+        <div class="side-foot">
+            <span>head <code title="%%OVERVIEW_HEAD%%">%%OVERVIEW_HEAD_SHORT%%</code></span>
+            <a id="raw-markdown" href="#" target="_blank" rel="noopener">Markdown</a>
+        </div>
+    </aside>
+    <main>
+        <header class="hero">
+            <div class="eyebrow">OVERVIEW · HTML</div>
+            <h1>Project - %%OVERVIEW_TITLE%%</h1>
+            <p class="hero-copy">Generated HTML overview. Use the sidebar to jump and filter files. Press Cmd/Ctrl+K to search every path and source line.</p>
+            <div class="hero-meta">
+                <span><strong>%%OVERVIEW_FILES%%</strong> files</span>
+                <span><strong>%%OVERVIEW_TEXT%%</strong> text</span>
+                <span><strong>%%OVERVIEW_PLACEHOLDERS%%</strong> placeholders</span>
+                <span>head <code title="%%OVERVIEW_HEAD%%">%%OVERVIEW_HEAD_SHORT%%</code></span>
+                <span>generated <code>%%OVERVIEW_GENERATED%%</code></span>
+            </div>
+            <div class="source-actions">
+                <button class="source-copy" id="toggle-all" type="button" aria-expanded="true">Collapse all files</button>
+                <button class="source-copy" id="copy-markdown" type="button" data-idle="Copy Markdown">Copy Markdown</button>
+                <button class="source-copy search-open" id="search-open" type="button" aria-label="Search all source text">Search all <kbd>⌘K</kbd></button>
+            </div>
+        </header>
+        <div class="content">
+%%OVERVIEW_SECTIONS%%
+        </div>
+    </main>
+</div>
+<button class="sidebar-open" id="sidebar-open" type="button" hidden>Show files</button>
+<dialog id="search-dialog" aria-label="Search overview">
+    <div class="search-dialog-head">
+        <input id="search-input" type="search" placeholder="Search paths and source text…" autocomplete="off" spellcheck="false" aria-label="Search paths and source text">
+        <button class="search-close" id="search-close" type="button">Close</button>
+    </div>
+    <div class="search-results" id="search-results"></div>
+</dialog>
+<script>
+    (() => {
+        const filter = document.getElementById("filter");
+        const files = Array.from(document.querySelectorAll(".file-item"));
+        const dirs = Array.from(document.querySelectorAll(".dir-item"));
+        const empty = document.getElementById("empty");
+        const links = Array.from(document.querySelectorAll(".file-link"));
+        const tree = document.querySelector(".tree");
+        const main = document.querySelector("main");
+        const sections = Array.from(document.querySelectorAll("section.section"));
+        const byId = new Map(links.map((link) => [link.hash.slice(1), link]));
+        const layout = document.getElementById("layout");
+        const sidebarToggle = document.getElementById("sidebar-toggle");
+        const sidebarOpen = document.getElementById("sidebar-open");
+        const searchDialog = document.getElementById("search-dialog");
+        const searchOpen = document.getElementById("search-open");
+        const searchClose = document.getElementById("search-close");
+        const searchInput = document.getElementById("search-input");
+        const searchResults = document.getElementById("search-results");
+        const toggleAll = document.getElementById("toggle-all");
+
+        filter.addEventListener("input", () => {
+            const query = filter.value.trim().toLowerCase();
+            for (const item of files) {
+                item.hidden = Boolean(query) && !item.dataset.path.toLowerCase().includes(query);
+            }
+            for (const dir of dirs.slice().reverse()) {
+                const visible = Array.from(dir.querySelectorAll(".file-item")).some((item) => !item.hidden);
+                dir.hidden = !visible;
+                if (query && visible) {
+                    dir.querySelector("details").open = true;
+                }
+            }
+            empty.hidden = !query || files.some((item) => !item.hidden);
+        });
+        filter.addEventListener("keydown", (event) => {
+            if (event.key === "Escape") {
+                filter.value = "";
+                filter.dispatchEvent(new Event("input"));
+            }
+        });
+
+        let frame = 0;
+        function activeScroller() {
+            const style = getComputedStyle(main);
+            if (style.overflowY === "visible") {
+                return document.scrollingElement || document.documentElement;
+            }
+            return main;
+        }
+        function setActive() {
+            frame = 0;
+            if (!sections.length) return;
+            let current = sections[0];
+            for (const section of sections) {
+                if (section.getBoundingClientRect().top <= 150) current = section;
+                else break;
+            }
+            const scroller = activeScroller();
+            if (scroller.scrollTop + scroller.clientHeight >= scroller.scrollHeight - 4) {
+                current = sections[sections.length - 1];
+            }
+            const active = byId.get(current.id);
+            if (!active) return;
+            const previous = document.querySelector("section.current");
+            if (previous && previous !== current) previous.classList.remove("current");
+            current.classList.add("current");
+            if (active.classList.contains("active")) return;
+            for (const link of links) {
+                link.classList.remove("active");
+                link.removeAttribute("aria-current");
+            }
+            active.classList.add("active");
+            active.setAttribute("aria-current", "location");
+            for (let details = active.closest("details"); details; details = details.parentElement?.closest("details")) {
+                details.open = true;
+            }
+            if (tree && tree.clientHeight) {
+                const linkRect = active.getBoundingClientRect();
+                const treeRect = tree.getBoundingClientRect();
+                if (linkRect.top < treeRect.top) tree.scrollTop -= treeRect.top - linkRect.top;
+                else if (linkRect.bottom > treeRect.bottom) tree.scrollTop += linkRect.bottom - treeRect.bottom;
+            }
+        }
+        function scheduleActive() {
+            if (!frame) frame = requestAnimationFrame(setActive);
+        }
+        main.addEventListener("scroll", scheduleActive, { passive: true });
+        window.addEventListener("scroll", scheduleActive, { passive: true });
+        window.addEventListener("resize", scheduleActive, { passive: true });
+        window.addEventListener("hashchange", () => {
+            clearSearchHit();
+            setActive();
+            setTimeout(setActive, 450);
+        });
+        setActive();
+
+        function setSectionCollapsed(section, collapsed) {
+            if (!section) return;
+            section.classList.toggle("is-collapsed", collapsed);
+            const button = section.querySelector(".file-toggle");
+            if (button) {
+                button.setAttribute("aria-expanded", String(!collapsed));
+                button.textContent = collapsed ? "+" : "−";
+                button.title = collapsed ? "Expand file" : "Collapse file";
+            }
+        }
+
+        function syncToggleAll() {
+            if (!toggleAll) return;
+            const expanded = sections.some((section) => !section.classList.contains("is-collapsed"));
+            toggleAll.textContent = expanded ? "Collapse all files" : "Expand all files";
+            toggleAll.setAttribute("aria-expanded", String(expanded));
+        }
+
+        function expandSection(section) {
+            if (!section || !section.classList.contains("is-collapsed")) return;
+            setSectionCollapsed(section, false);
+            syncToggleAll();
+        }
+
+        for (const link of links) {
+            link.addEventListener("click", () => {
+                clearSearchHit();
+                expandSection(document.getElementById(link.hash.slice(1)));
+            });
+        }
+
+        function setSidebar(collapsed) {
+            layout.classList.toggle("sidebar-collapsed", collapsed);
+            sidebarToggle.setAttribute("aria-expanded", String(!collapsed));
+            sidebarOpen.hidden = !collapsed;
+            try {
+                localStorage.setItem("overview-sidebar", collapsed ? "collapsed" : "open");
+            } catch {}
+        }
+        sidebarToggle.addEventListener("click", () => {
+            setSidebar(!layout.classList.contains("sidebar-collapsed"));
+        });
+        sidebarOpen.addEventListener("click", () => {
+            setSidebar(false);
+        });
+        try {
+            if (localStorage.getItem("overview-sidebar") === "collapsed") setSidebar(true);
+        } catch {}
+
+        for (const button of document.querySelectorAll(".file-toggle")) {
+            button.addEventListener("click", () => {
+                const section = button.closest("section.section");
+                setSectionCollapsed(section, !section.classList.contains("is-collapsed"));
+                syncToggleAll();
+                scheduleActive();
+            });
+        }
+        if (toggleAll) {
+            toggleAll.addEventListener("click", () => {
+                const collapse = sections.some((section) => !section.classList.contains("is-collapsed"));
+                for (const section of sections) setSectionCollapsed(section, collapse);
+                syncToggleAll();
+                scheduleActive();
+            });
+            syncToggleAll();
+        }
+
+        const searchEntries = sections.map((section) => {
+            const code = section.querySelector(".code-wrap code");
+            return {
+                id: section.id,
+                path: section.dataset.path || "",
+                text: code
+                    ? Array.from(code.querySelectorAll(".line"))
+                        .map((line) => line.textContent)
+                        .join("\n")
+                    : "",
+            };
+        });
+        let activeResult = 0;
+        let searchHit = null;
+
+        function clearSearchHit() {
+            if (!searchHit) return;
+            searchHit.classList.remove("search-hit");
+            searchHit = null;
+        }
+
+        function escapeHtml(value) {
+            return String(value).replace(/[&<>"']/g, (character) => ({
+                "&": "&amp;",
+                "<": "&lt;",
+                ">": "&gt;",
+                '"': "&quot;",
+                "'": "&#39;",
+            })[character]);
+        }
+
+        function searchMatches(query) {
+            const needle = query.trim().toLowerCase();
+            if (!needle) return [];
+            return searchEntries.map((entry) => {
+                const pathMatch = entry.path.toLowerCase().includes(needle);
+                const index = entry.text.toLowerCase().indexOf(needle);
+                if (!pathMatch && index < 0) return null;
+                return {
+                    ...entry,
+                    index,
+                    line: index >= 0 ? entry.text.slice(0, index).split("\n").length - 1 : null,
+                };
+            }).filter(Boolean).slice(0, 50);
+        }
+
+        function setActiveResult(index) {
+            const buttons = Array.from(searchResults.querySelectorAll(".search-result"));
+            if (!buttons.length) return;
+            activeResult = (index + buttons.length) % buttons.length;
+            buttons.forEach((button, position) => {
+                button.dataset.active = String(position === activeResult);
+            });
+            buttons[activeResult].scrollIntoView({ block: "nearest" });
+        }
+
+        function renderSearch() {
+            clearSearchHit();
+            const query = searchInput.value;
+            const matches = searchMatches(query);
+            const buttons = Array.from(searchResults.querySelectorAll(".search-result"));
+            buttons.forEach((button) => button.remove());
+            const hint = searchResults.querySelector(".search-hint");
+            if (hint) hint.remove();
+            if (!query.trim()) {
+                searchResults.innerHTML = '<p class="search-hint">Search paths and source text. Use the arrow keys and Enter.</p>';
+                return;
+            }
+            if (!matches.length) {
+                searchResults.innerHTML = '<p class="search-hint">No matches.</p>';
+                return;
+            }
+            activeResult = 0;
+            for (const match of matches) {
+                const snippet = match.index >= 0
+                    ? match.text.slice(match.index, match.index + 120)
+                    : match.path;
+                const button = document.createElement("button");
+                button.type = "button";
+                button.className = "search-result";
+                button.dataset.id = match.id;
+                button.dataset.line = match.line === null ? "" : String(match.line);
+                button.innerHTML = `<span class="search-result-path">${escapeHtml(match.path)}</span><span class="search-result-snippet">${escapeHtml(snippet)}</span>`;
+                button.addEventListener("click", () => jumpToSearchResult(match.id, match.line));
+                searchResults.appendChild(button);
+            }
+            setActiveResult(0);
+        }
+
+        function jumpToSearchResult(id, line) {
+            const section = document.getElementById(id);
+            if (!section) return;
+            searchDialog.close();
+            expandSection(section);
+            clearSearchHit();
+            const target = line === null || line === undefined
+                ? null
+                : section.querySelectorAll(".code-wrap .line")[line];
+            if (target) {
+                searchHit = target;
+                target.classList.add("search-hit");
+                target.scrollIntoView({ behavior: "smooth", block: "center" });
+            } else {
+                section.scrollIntoView({ behavior: "smooth", block: "start" });
+            }
+            history.replaceState(null, "", `#${id}`);
+            setTimeout(setActive, 450);
+        }
+
+        function openSearch() {
+            searchInput.value = "";
+            renderSearch();
+            if (!searchDialog.open) searchDialog.showModal();
+            searchInput.focus();
+        }
+
+        searchOpen.addEventListener("click", openSearch);
+        searchClose.addEventListener("click", () => searchDialog.close());
+        searchDialog.addEventListener("click", (event) => {
+            if (event.target === searchDialog) searchDialog.close();
+        });
+        searchInput.addEventListener("input", renderSearch);
+        searchDialog.addEventListener("keydown", (event) => {
+            if (event.key === "ArrowDown") {
+                event.preventDefault();
+                setActiveResult(activeResult + 1);
+            } else if (event.key === "ArrowUp") {
+                event.preventDefault();
+                setActiveResult(activeResult - 1);
+            } else if (event.key === "Enter") {
+                if (event.target === searchClose) return;
+                event.preventDefault();
+                const button = searchResults.querySelector('.search-result[data-active="true"]')
+                    || searchResults.querySelector(".search-result");
+                if (button) {
+                    const line = button.dataset.line === "" ? null : Number(button.dataset.line);
+                    jumpToSearchResult(button.dataset.id, line);
+                }
+            } else if (event.key === "Escape") {
+                searchDialog.close();
+            }
+        });
+        document.addEventListener("keydown", (event) => {
+            if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
+                event.preventDefault();
+                openSearch();
+            }
+        });
+
+        async function writeClipboard(text) {
+            try {
+                if (navigator.clipboard && window.isSecureContext) {
+                    await navigator.clipboard.writeText(text);
+                    return true;
+                }
+            } catch {}
+            const area = document.createElement("textarea");
+            area.value = text;
+            area.setAttribute("readonly", "");
+            area.style.position = "fixed";
+            area.style.top = "-1000px";
+            area.style.opacity = "0";
+            document.body.appendChild(area);
+            area.focus();
+            area.select();
+            let copied = false;
+            try { copied = document.execCommand("copy"); } catch {}
+            area.remove();
+            return copied;
+        }
+
+        let markdownCache = null;
+
+        function displayMarkdownPath(value) {
+            return String(value)
+                .replace(/\\/g, "\\\\")
+                .replace(/\n/g, "\\n")
+                .replace(/\r/g, "\\r")
+                .replace(/\t/g, "\\t");
+        }
+
+        function markdownCodeSpan(value) {
+            const text = String(value);
+            const runs = text.match(/`+/g) || [];
+            const longest = Math.max(0, ...runs.map((run) => run.length));
+            const ticks = "`".repeat(longest + 1);
+            if (/^[`\s]|[`\s]$/.test(text)) {
+                return `${ticks} ${text} ${ticks}`;
+            }
+            return `${ticks}${text}${ticks}`;
+        }
+
+        function markdownTree(paths) {
+            const root = { name: "", isFile: false, children: new Map() };
+            for (const path of paths) {
+                let node = root;
+                for (const part of String(path).split("/")) {
+                    if (!part) continue;
+                    if (!node.children.has(part)) {
+                        node.children.set(part, {
+                            name: part,
+                            isFile: false,
+                            children: new Map(),
+                        });
+                    }
+                    node = node.children.get(part);
+                }
+                node.isFile = true;
+            }
+            function sortedChildren(node) {
+                return Array.from(node.children.values()).sort((left, right) => {
+                    if (left.isFile !== right.isFile) return left.isFile ? 1 : -1;
+                    const leftName = left.name.toLowerCase();
+                    const rightName = right.name.toLowerCase();
+                    if (leftName !== rightName) return leftName < rightName ? -1 : 1;
+                    if (left.name === right.name) return 0;
+                    return left.name < right.name ? -1 : 1;
+                });
+            }
+            const lines = ["."];
+            function append(node, prefix) {
+                const entries = sortedChildren(node);
+                for (let index = 0; index < entries.length; index += 1) {
+                    const child = entries[index];
+                    const last = index === entries.length - 1;
+                    lines.push(
+                        `${prefix}${last ? "└── " : "├── "}`
+                        + `${displayMarkdownPath(child.name)}`
+                        + `${child.isFile ? "" : "/"}`
+                    );
+                    if (child.children.size) {
+                        append(child, prefix + (last ? "    " : "│   "));
+                    }
+                }
+            }
+            append(root, "");
+            return lines.join("\n");
+        }
+
+        function derivedMarkdown() {
+            if (markdownCache !== null) return markdownCache;
+            const sections = Array.from(document.querySelectorAll("section.section"));
+            const paths = sections
+                .map((section) => section.dataset.path || "")
+                .filter(Boolean);
+            const headerWalker = document.createTreeWalker(document.body, NodeFilter.SHOW_COMMENT);
+            let header = "";
+            while (headerWalker.nextNode()) {
+                const value = (headerWalker.currentNode.nodeValue || "").trim();
+                if (value.startsWith("overview ")) {
+                    header = `<!-- ${value} -->`;
+                    break;
+                }
+            }
+            const sectionTexts = sections.map((section) => {
+                const path = section.dataset.path || "";
+                const heading = `## ${markdownCodeSpan(displayMarkdownPath(path))}`;
+                const metadata = [
+                    `sha256=${section.dataset.sha256 || "-"}`,
+                    `bytes=${section.dataset.bytes || "-"}`,
+                    `type=${section.dataset.type || "text"}`,
+                ];
+                if (section.dataset.gitlink) metadata.push(`gitlink=${section.dataset.gitlink}`);
+                metadata.push(`scope=${section.dataset.scope || "untracked"}`);
+                const metaLine = `<!-- ${metadata.join(" ")} -->`;
+                const placeholder = section.querySelector(".placeholder");
+                if (placeholder) {
+                    return `${heading}\n${metaLine}\n\n<!-- ${placeholder.textContent} -->`;
+                }
+                const code = section.querySelector(".code-wrap code");
+                const lines = code
+                    ? Array.from(code.querySelectorAll(".line"))
+                        .map((line) => line.textContent)
+                    : [];
+                const body = lines.join("\n");
+                const runs = body.match(/`+/g) || [];
+                const longest = Math.max(0, ...runs.map((run) => run.length));
+                const ticks = "`".repeat(Math.max(3, longest + 1));
+                const language = section.querySelector(".code-label")?.textContent.trim() || "text";
+                const content = body ? `${body}\n` : "";
+                return `${heading}\n${metaLine}\n\n${ticks}${language}\n${content}${ticks}`;
+            });
+            const titlePrefix = "Project - ";
+            const name = document.title.startsWith(titlePrefix)
+                ? document.title.slice(titlePrefix.length)
+                : document.title;
+            const prefix = `# Project - ${name}\n${header}\n\n`
+                + "## Project Structure\n\n```text\n"
+                + `${markdownTree(paths)}\n\`\`\``;
+            markdownCache = [prefix, ...sectionTexts].join("\n\n\n") + "\n";
+            return markdownCache;
+        }
+
+        function flash(button, copied) {
+            const idle = button.dataset.idle || button.textContent;
+            button.textContent = copied ? "Copied" : "Copy failed";
+            clearTimeout(button._copyTimer);
+            button._copyTimer = setTimeout(() => { button.textContent = idle; }, 1200);
+        }
+
+        document.getElementById("copy-markdown").addEventListener("click", async (event) => {
+            flash(event.currentTarget, await writeClipboard(derivedMarkdown()));
+        });
+
+        document.getElementById("raw-markdown").addEventListener("click", (event) => {
+            const url = URL.createObjectURL(
+                new Blob([derivedMarkdown()], { type: "text/plain;charset=utf-8" })
+            );
+            event.currentTarget.href = url;
+            setTimeout(() => URL.revokeObjectURL(url), 60000);
+        });
+
+        for (const button of document.querySelectorAll(".code-wrap-toggle")) {
+            button.addEventListener("click", () => {
+                const wrapped = button.closest(".code-wrap").classList.toggle("is-wrapped");
+                button.textContent = wrapped ? "unwrap" : "wrap";
+                button.setAttribute("aria-pressed", String(wrapped));
+            });
+        }
+
+        for (const button of document.querySelectorAll(".code-copy")) {
+            button.addEventListener("click", async () => {
+                const code = button.closest(".code-wrap").querySelector("code");
+                const text = Array.from(code.querySelectorAll(".line"))
+                    .map((line) => line.textContent)
+                    .join("\n");
+                flash(button, await writeClipboard(text));
+            });
+        }
+
+        for (const button of document.querySelectorAll(".copy")) {
+            button.addEventListener("click", async () => {
+                flash(button, await writeClipboard(button.dataset.sha));
+            });
+        }
+
+        const themeButton = document.getElementById("theme-toggle");
+        const themeName = () => document.documentElement.dataset.theme === "dark" ? "dark" : "light";
+        function syncThemeButton() {
+            const current = themeName();
+            themeButton.textContent = current === "dark" ? "Light" : "Dark";
+            themeButton.setAttribute("aria-label", current === "dark" ? "Switch to light mode" : "Switch to dark mode");
+        }
+        themeButton.addEventListener("click", () => {
+            const next = themeName() === "dark" ? "light" : "dark";
+            document.documentElement.dataset.theme = next;
+            try { localStorage.setItem("overview-theme", next); } catch {}
+            syncThemeButton();
+        });
+        syncThemeButton();
+    })();
+</script>
+</body>
+</html>
