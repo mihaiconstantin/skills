@@ -1154,6 +1154,98 @@
             syncThemeButton();
         });
         syncThemeButton();
+
+        void (async () => {
+            try {
+                const shiki = await import("https://esm.sh/shiki@3");
+                const bundled = shiki.bundledLanguages || {};
+                const aliases = new Map();
+                for (const info of shiki.bundledLanguagesInfo || []) {
+                    aliases.set(info.id, info.id);
+                    for (const alias of info.aliases || []) aliases.set(alias, info.id);
+                }
+                function resolveLanguage(language) {
+                    if (typeof language !== "string" || !language) return "text";
+                    const lower = language.toLowerCase();
+                    if (Object.hasOwn(bundled, lower)) return lower;
+                    if (aliases.has(lower)) return aliases.get(lower);
+                    if (Object.hasOwn(bundled, language)) return language;
+                    if (aliases.has(language)) return aliases.get(language);
+                    return "text";
+                }
+                const highlighter = await shiki.createHighlighter({
+                    themes: ["github-light", "github-dark"],
+                    langs: [],
+                });
+                const languageLoads = new Map();
+                function loadLanguage(lang) {
+                    if (!languageLoads.has(lang)) {
+                        languageLoads.set(lang, highlighter.loadLanguage(lang));
+                    }
+                    return languageLoads.get(lang);
+                }
+                const blocks = [];
+                const blockLanguages = new WeakMap();
+                for (const block of document.querySelectorAll(".code-wrap")) {
+                    const code = block.querySelector("code");
+                    const lines = code ? code.querySelectorAll(".line") : [];
+                    if (!code || !lines.length) continue;
+                    const label = block.querySelector(".code-label");
+                    const lang = resolveLanguage(label ? label.textContent.trim() : "text");
+                    if (lang === "text") continue;
+                    blocks.push(block);
+                    blockLanguages.set(block, lang);
+                }
+                if (!blocks.length) return;
+                async function highlightBlock(block) {
+                    const code = block.querySelector("code");
+                    if (!code) return;
+                    const lines = Array.from(code.querySelectorAll(".line"));
+                    if (!lines.length) return;
+                    const codeText = lines.map((line) => line.textContent).join("\n");
+                    const lang = blockLanguages.get(block);
+                    await loadLanguage(lang);
+                    const html = highlighter.codeToHtml(codeText, {
+                        lang,
+                        themes: {
+                            light: "github-light",
+                            dark: "github-dark",
+                        },
+                        defaultColor: "light",
+                    });
+                    const match = html.match(/<code\b[^>]*>([\s\S]*?)<\/code>/);
+                    if (!match) return;
+                    const hitIndex = Array.from(code.querySelectorAll(".line"))
+                        .findIndex((line) => line.classList.contains("search-hit"));
+                    const inner = match[1].replace(/<\/span>\r?\n<span class="line">/g, '</span><span class="line">');
+                    code.innerHTML = inner;
+                    if (hitIndex >= 0) {
+                        const nextHit = code.querySelectorAll(".line")[hitIndex] || null;
+                        if (nextHit) nextHit.classList.add("search-hit");
+                        searchHit = nextHit;
+                    }
+                }
+                const pending = new WeakSet();
+                const observer = new IntersectionObserver((entries) => {
+                    for (const entry of entries) {
+                        if (!entry.isIntersecting) continue;
+                        const block = entry.target;
+                        if (pending.has(block)) continue;
+                        pending.add(block);
+                        highlightBlock(block)
+                            .catch(() => {})
+                            .finally(() => {
+                                pending.delete(block);
+                                observer.unobserve(block);
+                            });
+                    }
+                }, {
+                    root: activeScroller() === main ? main : null,
+                    rootMargin: "600px 0px",
+                });
+                for (const block of blocks) observer.observe(block);
+            } catch {}
+        })();
     })();
 </script>
 </body>
