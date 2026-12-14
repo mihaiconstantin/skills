@@ -1094,28 +1094,21 @@ class HtmlFormat:
         self._renderer = renderer
 
     def make_sections(self, sources):
-        sources = list(sources)
-        languages = {
-            source.path: (
+        sections = {}
+        for source in sources:
+            language = (
                 "text"
                 if source.metadata.kind == "symlink"
                 else language_for(Path(source.path), source.text or "")
             )
-            for source in sources
-        }
-        return {
-            source.path: Section(
+            sections[source.path] = Section(
                 source.path,
                 source.metadata,
-                self._renderer.section(
-                    source,
-                    languages[source.path],
-                ),
+                self._renderer.section(source, language),
                 source.path,
                 source.note if source.placeholder else None,
             )
-            for source in sources
-        }
+        return sections
 
     def parse(self, text):
         generation = self._generation_from_header(text)
