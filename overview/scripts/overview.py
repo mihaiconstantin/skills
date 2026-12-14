@@ -17,7 +17,10 @@ import tempfile
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Protocol
-from urllib.parse import quote, unquote
+from urllib.parse import unquote
+
+from html_render import HtmlRenderer
+from markdown_renderer import MarkdownRenderer
 
 
 TYPES = {"text", "binary", "symlink", "directory", "submodule", "missing", "unreadable"}
@@ -136,6 +139,41 @@ NAME_LANGUAGES = {
     ".prettierignore": "gitignore",
     ".yarnrc": "ini",
 }
+
+SHEBANG_INTERPRETERS = (
+    "python",
+    "node",
+    "deno",
+    "bun",
+    "bash",
+    "zsh",
+    "sh",
+    "perl",
+    "ruby",
+    "pwsh",
+)
+
+SHEBANG_LANGUAGE_ALIASES = {
+    "node": "javascript",
+    "deno": "typescript",
+    "bun": "typescript",
+    "zsh": "bash",
+    "sh": "bash",
+    "pwsh": "powershell",
+}
+
+
+def language_for(path, body):
+    if path.name in NAME_LANGUAGES:
+        return NAME_LANGUAGES[path.name]
+    if path.suffix.lower() in LANGUAGES:
+        return LANGUAGES[path.suffix.lower()]
+    line = body.split("\n", 1)[0].lower()
+    if line.startswith("#!"):
+        for token in SHEBANG_INTERPRETERS:
+            if token in line:
+                return SHEBANG_LANGUAGE_ALIASES.get(token, token)
+    return "text"
 
 
 class Options(object):
@@ -1010,57 +1048,7 @@ class OverviewFormat(Protocol):
 
 class MarkdownFormat(object):
     _path_code = None
-
-    def _language_for(self, path, body):
-        if path.name in NAME_LANGUAGES:
-            return NAME_LANGUAGES[path.name]
-        if path.suffix.lower() in LANGUAGES:
-            return LANGUAGES[path.suffix.lower()]
-        line = body.split("\n", 1)[0].lower()
-        if line.startswith("#!"):
-            for token, language in (
-                ("python", "python"),
-                ("node", "javascript"),
-                ("deno", "typescript"),
-                ("bun", "typescript"),
-                ("bash", "bash"),
-                ("zsh", "bash"),
-                ("sh", "bash"),
-                ("perl", "perl"),
-                ("ruby", "ruby"),
-                ("pwsh", "powershell"),
-            ):
-                if token in line:
-                    return language
-        return "text"
-
-    def _metadata_line(self, metadata):
-        parts = [
-            f"sha256={metadata.sha256}",
-            f"bytes={metadata.size}",
-            f"type={metadata.kind}",
-        ]
-        if metadata.gitlink:
-            parts.append(f"gitlink={metadata.gitlink}")
-        parts.append(f"scope={metadata.scope}")
-        return "<!-- " + " ".join(parts) + " -->"
-
-    def _note_line(self, source):
-        if source.placeholder:
-            return f"<!-- {source.note} -->"
-        return None
-
-    def _code_span(self, text):
-        longest = max((len(run) for run in re.findall(r"`+", text)), default=0)
-        ticks = "`" * (longest + 1)
-        if (
-            text.startswith("`")
-            or text.endswith("`")
-            or text.startswith(" ")
-            or text.endswith(" ")
-        ):
-            return f"{ticks} {text} {ticks}"
-        return f"{ticks}{text}{ticks}"
+    _renderer = None
 
     def _decode_code_span(self, text):
         ticks = len(text) - len(text.lstrip("`"))
@@ -1070,51 +1058,6 @@ class MarkdownFormat(object):
         if content.startswith(" ") and content.endswith(" ") and content.strip():
             content = content[1:-1]
         return content
-
-    def _tree_sort_key(self, node):
-        return (node.is_file, node.name.casefold(), node.name)
-
-    def _append_tree(self, lines, node, prefix):
-        entries = sorted(node.children.values(), key=self._tree_sort_key)
-        for index, child in enumerate(entries):
-            last = index == len(entries) - 1
-            lines.append(
-                f"{prefix}{'└── ' if last else '├── '}"
-                f"{self._path_code.display(child.name)}"
-                f"{'' if child.is_file else '/'}"
-            )
-            if child.children:
-                self._append_tree(
-                    lines,
-                    child,
-                    prefix + ("    " if last else "│   "),
-                )
-
-    def _tree_text(self, tree):
-        lines = ["."]
-        self._append_tree(lines, tree.root, "")
-        return "\n".join(lines)
-
-    def _header_line(self, generation):
-        parts = [
-            "format=2",
-            f"head={generation.head}",
-            f"generated={generation.generated}",
-            f"files={generation.file_count}",
-        ]
-        if generation.excludes:
-            parts.append(
-                "excludes="
-                + ",".join(quote(item, safe="") for item in generation.excludes)
-            )
-        if generation.exclude_paths:
-            parts.append(
-                "exclude_paths="
-                + ",".join(
-                    quote(item, safe="") for item in generation.exclude_paths
-                )
-            )
-        return "<!-- overview " + " ".join(parts) + " -->"
 
     def _parse_header(self, line):
         prefix = "<!-- overview "
@@ -1256,35 +1199,6 @@ class MarkdownFormat(object):
             name, generation, DirectoryTree(sections.keys()), sections
         )
 
-    def _section_for(self, source):
-        heading = f"## {self._code_span(self._path_code.display(source.path))}"
-        meta = self._metadata_line(source.metadata)
-        if source.placeholder:
-            return Section(
-                source.path,
-                source.metadata,
-                f"{heading}\n{meta}\n\n<!-- {source.note} -->",
-                self._path_code.display(source.path),
-                self._note_line(source),
-            )
-        body = source.text or ""
-        if body and not body.endswith("\n"):
-            body += "\n"
-        language = (
-            "text"
-            if source.kind == "symlink"
-            else self._language_for(Path(source.path), body)
-        )
-        longest = max((len(run) for run in re.findall(r"`+", body)), default=0)
-        ticks = "`" * max(3, longest + 1)
-        return Section(
-            source.path,
-            source.metadata,
-            f"{heading}\n{meta}\n\n{ticks}{language}\n{body}{ticks}",
-            self._path_code.display(source.path),
-            None,
-        )
-
     def _section_matches(self, section, source):
         return (
             section.metadata.sha256 == source.metadata.sha256
@@ -1293,11 +1207,12 @@ class MarkdownFormat(object):
             and section.metadata.scope == source.metadata.scope
             and section.metadata.gitlink == source.metadata.gitlink
             and section.display == self._path_code.display(source.path)
-            and section.note == self._note_line(source)
+            and section.note == self._renderer.note_line(source)
         )
 
-    def __init__(self, path_code):
+    def __init__(self, path_code, renderer):
         self._path_code = path_code
+        self._renderer = renderer
 
     def parse(self, text):
         return self._parse_overview(text)
@@ -1309,7 +1224,18 @@ class MarkdownFormat(object):
         return self._generation_from_header(lines[1])
 
     def make_section(self, source):
-        return self._section_for(source)
+        language = (
+            "text"
+            if source.kind == "symlink" or source.placeholder
+            else language_for(Path(source.path), source.text or "")
+        )
+        return Section(
+            source.path,
+            source.metadata,
+            self._renderer.section(source, language),
+            self._path_code.display(source.path),
+            self._renderer.note_line(source),
+        )
 
     def make_sections(self, sources):
         return {source.path: self.make_section(source) for source in sources}
@@ -1318,17 +1244,7 @@ class MarkdownFormat(object):
         return self._section_matches(section, source)
 
     def render(self, document):
-        sections = [
-            document.sections[rel].raw
-            for rel in document.tree.ordered_paths()
-        ]
-        prefix = (
-            f"# Project - {document.name}\n"
-            f"{self._header_line(document.generation)}\n\n"
-            f"## Project Structure\n\n"
-            f"```text\n{self._tree_text(document.tree)}\n```"
-        )
-        return "\n\n\n".join([prefix] + sections) + "\n"
+        return self._renderer.render(document)
 
     def decode_path(self, display):
         return self._path_code.unescape(display)
@@ -1336,47 +1252,9 @@ class MarkdownFormat(object):
 
 class HtmlFormat(object):
     _path_code = None
-    _template_text_cache = None
+    _renderer = None
 
-    def _language_for(self, path, body):
-        if path.name in NAME_LANGUAGES:
-            return NAME_LANGUAGES[path.name]
-        if path.suffix.lower() in LANGUAGES:
-            return LANGUAGES[path.suffix.lower()]
-        line = body.split("\n", 1)[0].lower()
-        if line.startswith("#!"):
-            for token, language in (
-                ("python", "python"),
-                ("node", "javascript"),
-                ("deno", "typescript"),
-                ("bun", "typescript"),
-                ("bash", "bash"),
-                ("zsh", "bash"),
-                ("sh", "bash"),
-                ("perl", "perl"),
-                ("ruby", "ruby"),
-                ("pwsh", "powershell"),
-            ):
-                if token in line:
-                    return language
-        return "text"
-
-    def _escape(self, value):
-        return html.escape(str(value), quote=True)
-
-    def _highlight_plain(self, text):
-        if text.endswith("\r\n"):
-            text = text[:-2]
-        elif text.endswith("\n"):
-            text = text[:-1]
-        if not text:
-            return ""
-        return "".join(
-            f'<span class="line">{html.escape(line)}</span>'
-            for line in text.split("\n")
-        )
-
-    def _shiki_results(self, sources):
+    def _shiki_results(self, sources, languages):
         if not sources:
             return {}
         helper = Path(__file__).resolve().parent / "highlight_shiki.mjs"
@@ -1394,11 +1272,7 @@ class HtmlFormat(object):
         items = [
             {
                 "id": source.path,
-                "lang": (
-                    "text"
-                    if source.kind == "symlink"
-                    else self._language_for(Path(source.path), source.text or "")
-                ),
+                "lang": languages[source.path],
                 "code": source.text or "",
             }
             for source in sources
@@ -1476,34 +1350,6 @@ class HtmlFormat(object):
                 if isinstance(key, str) and isinstance(value, str)
             }
 
-    def _section_id(self, rel):
-        digest = hashlib.sha256(
-            rel.encode("utf-8", "surrogateescape")
-        ).hexdigest()[:8]
-        slug = re.sub(r"[^a-z0-9]+", "-", rel.lower()).strip("-") or "file"
-        return f"file-{slug}-{digest}"
-
-    def _header_line(self, generation):
-        parts = [
-            "format=2",
-            f"head={generation.head}",
-            f"generated={generation.generated}",
-            f"files={generation.file_count}",
-        ]
-        if generation.excludes:
-            parts.append(
-                "excludes="
-                + ",".join(quote(item, safe="") for item in generation.excludes)
-            )
-        if generation.exclude_paths:
-            parts.append(
-                "exclude_paths="
-                + ",".join(
-                    quote(item, safe="") for item in generation.exclude_paths
-                )
-            )
-        return "<!-- overview " + " ".join(parts) + " -->"
-
     def _parse_header(self, text):
         match = re.search(r"<!-- overview (.*?) -->", text, re.S)
         if not match:
@@ -1540,94 +1386,29 @@ class HtmlFormat(object):
             self._decode_excludes(fields.get("exclude_paths", "")),
         )
 
-    def _metadata_attrs(self, metadata):
-        parts = [
-            f'data-sha256="{self._escape(metadata.sha256)}"',
-            f'data-bytes="{self._escape(metadata.size)}"',
-            f'data-type="{self._escape(metadata.kind)}"',
-            f'data-scope="{self._escape(metadata.scope)}"',
-        ]
-        if metadata.gitlink:
-            parts.append(f'data-gitlink="{self._escape(metadata.gitlink)}"')
-        return " ".join(parts)
-
-    def _section_html(self, source, highlighted=None):
-        section_id = self._section_id(source.path)
-        display = self._escape(source.path)
-        metadata = self._metadata_attrs(source.metadata)
-        language = (
-            "text"
-            if source.kind == "symlink"
-            else self._language_for(Path(source.path), source.text or "")
-        )
-        badges = (
-            f'<span class="badge sha"><span class="badge-label">sha256</span>'
-            f'<code title="{self._escape(source.metadata.sha256)}">'
-            f'{self._escape(source.metadata.sha256[:12])}</code>'
-            f'<button class="copy" type="button" '
-            f'data-sha="{self._escape(source.metadata.sha256)}" '
-            f'data-idle="copy">copy</button></span>'
-            f'<span class="badge"><span class="badge-label">bytes</span> '
-            f'{self._escape(source.metadata.size)}</span>'
-            f'<span class="badge"><span class="badge-label">type</span> '
-            f'{self._escape(source.metadata.kind)}</span>'
-            f'<span class="badge"><span class="badge-label">scope</span> '
-            f'{self._escape(source.metadata.scope)}</span>'
-            f'<span class="badge"><span class="badge-label">lang</span> '
-            f'{self._escape(language)}</span>'
-        )
-        head = (
-            f'<div class="file-head">'
-            f'<div class="file-head-row">'
-            f'<button class="file-toggle" type="button" '
-            f'aria-expanded="true" aria-controls="{section_id}-body" '
-            f'title="Collapse file">−</button>'
-            f'<h2>{display}</h2></div>'
-            f'<div class="badges">{badges}</div></div>'
-        )
-        if source.placeholder:
-            body = (
-                f'<div class="placeholder">'
-                f'{self._escape(source.note or "not shown")}</div>'
-            )
-        else:
-            code = (
-                highlighted
-                if highlighted is not None
-                else self._highlight_plain(source.text or "")
-            )
-            body = (
-                f'<div class="code-wrap">'
-                f'<div class="code-bar"><span class="code-label">'
-                f'{self._escape(language)}</span>'
-                f'<span class="code-actions">'
-                f'<button class="code-wrap-toggle" type="button" '
-                f'aria-pressed="false">wrap</button>'
-                f'<button class="code-copy" type="button" '
-                f'data-copy="code" data-idle="copy code">copy code</button>'
-                f'<button class="code-copy" type="button" '
-                f'data-copy="markdown" data-idle="copy markdown">copy markdown</button>'
-                f'</span></div>'
-                f'<pre class="shiki highlight"><code>{code}</code></pre>'
-                f'</div>'
-            )
-        return (
-            f'<section class="section" id="{section_id}" '
-            f'data-path="{display}" {metadata}>'
-            f'{head}<div class="file-body" id="{section_id}-body">'
-            f'{body}</div></section>'
-        )
-
     def make_sections(self, sources):
         sources = list(sources)
+        languages = {
+            source.path: (
+                "text"
+                if source.kind == "symlink"
+                else language_for(Path(source.path), source.text or "")
+            )
+            for source in sources
+        }
         highlighted = self._shiki_results(
-            [source for source in sources if not source.placeholder]
+            [source for source in sources if not source.placeholder],
+            languages,
         )
         return {
             source.path: Section(
                 source.path,
                 source.metadata,
-                self._section_html(source, highlighted.get(source.path)),
+                self._renderer.section(
+                    source,
+                    highlighted.get(source.path),
+                    languages[source.path],
+                ),
                 source.path,
                 source.note if source.placeholder else None,
             )
@@ -1637,45 +1418,9 @@ class HtmlFormat(object):
     def make_section(self, source):
         return self.make_sections([source])[source.path]
 
-    def _tree_html(self, tree):
-        def walk(node, prefix):
-            entries = sorted(
-                node.children.values(),
-                key=lambda child: (child.is_file, child.name.casefold(), child.name),
-            )
-            chunks = []
-            for child in entries:
-                rel = prefix + child.name
-                if child.is_file:
-                    section_id = self._section_id(rel)
-                    chunks.append(
-                        f'<li class="file-item" data-path="{self._escape(rel)}">'
-                        f'<a class="file-link" href="#{section_id}" '
-                        f'title="{self._escape(rel)}">'
-                        f'{self._escape(child.name)}</a></li>'
-                    )
-                else:
-                    chunks.append(
-                        f'<li class="dir-item"><details open>'
-                        f'<summary>{self._escape(child.name)}/</summary>'
-                        f'<ul>{walk(child, rel + "/")}</ul></details></li>'
-                    )
-            return "".join(chunks)
-
-        return f'<ul>{walk(tree.root, "")}</ul>'
-
-    def _template_text(self):
-        if self._template_text_cache is None:
-            path = (
-                Path(__file__).resolve().parent.parent
-                / "templates"
-                / "overview.html"
-            )
-            self._template_text_cache = path.read_text(encoding="utf-8")
-        return self._template_text_cache
-
-    def __init__(self, path_code):
+    def __init__(self, path_code, renderer):
         self._path_code = path_code
+        self._renderer = renderer
 
     def parse(self, text):
         generation = self._generation_from_header(text)
@@ -1745,40 +1490,7 @@ class HtmlFormat(object):
         )
 
     def render(self, document):
-        sections = [
-            document.sections[rel].raw
-            for rel in document.tree.ordered_paths()
-        ]
-        placeholders = sum(
-            1
-            for section in document.sections.values()
-            if section.metadata.kind
-            not in ("text", "symlink")
-        )
-        text_count = len(document.sections) - placeholders
-        head = document.generation.head
-        head_short = head[:12] if head and head != "none" else "none"
-        replacements = {
-            "%%OVERVIEW_TITLE%%": self._escape(document.name),
-            "%%OVERVIEW_HEADER%%": self._header_line(document.generation),
-            "%%OVERVIEW_TREE%%": self._tree_html(document.tree),
-            "%%OVERVIEW_SECTIONS%%": "\n".join(sections),
-            "%%OVERVIEW_FILES%%": str(document.generation.file_count),
-            "%%OVERVIEW_TEXT%%": str(text_count),
-            "%%OVERVIEW_PLACEHOLDERS%%": str(placeholders),
-            "%%OVERVIEW_HEAD%%": self._escape(document.generation.head),
-            "%%OVERVIEW_HEAD_SHORT%%": self._escape(head_short),
-            "%%OVERVIEW_GENERATED%%": self._escape(
-                document.generation.generated
-            ),
-        }
-        return re.sub(
-            r"%%OVERVIEW_[A-Z_]+%%",
-            lambda match: replacements.get(
-                match.group(0), match.group(0)
-            ),
-            self._template_text(),
-        )
+        return self._renderer.render(document)
 
     def decode_path(self, display):
         return self._path_code.unescape(html.unescape(display))
@@ -2251,8 +1963,8 @@ if __name__ == "__main__":
     path_code = PathCode()
     repository = GitRepository(options.root)
     formats = {
-        "md": MarkdownFormat(path_code),
-        "html": HtmlFormat(path_code),
+        "md": MarkdownFormat(path_code, MarkdownRenderer(path_code)),
+        "html": HtmlFormat(path_code, HtmlRenderer()),
     }
     if options.mode not in formats:
         print("unsupported mode: " + options.mode, file=sys.stderr)
