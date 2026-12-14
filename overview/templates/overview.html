@@ -341,6 +341,10 @@
             text-decoration: var(--shiki-dark-text-decoration, inherit) !important;
         }
         .code-wrap .shiki { background: var(--code-bg) !important; }
+
+        .github-link {
+            color: var(--accent); text-decoration: none; font-size: 10px; font-weight: 650;
+        }
     </style>
 </head>
 <body>
@@ -382,7 +386,7 @@
     </aside>
     <main>
         <header class="hero">
-            <div class="eyebrow">OVERVIEW · HTML</div>
+            <div class="eyebrow"><a class="github-link" href="https://github.com/mihaiconstantin/skills/blob/main/overview/SKILL.md">OVERVIEW</a> · HTML</div>
             <h1>Project - %%OVERVIEW_TITLE%%</h1>
             <p class="hero-copy">Generated HTML overview. Use the sidebar to jump and filter files. Press Cmd/Ctrl+K to search every path and source line.</p>
             <div class="hero-meta">
