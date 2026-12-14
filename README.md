@@ -22,6 +22,6 @@ npx skills add mihaiconstantin/skills --skill overview
   `Git` repository in Markdown (i.e., the default) or interactive `HTML`, check
   whether it's out of date, and update it efficiently as files change.
     - Example invocations:
-        - _Create and overview of this repository._
+        - _Create an overview of this repository._
         - _Generate an HTML overview of this project._
         - _Update the overview of this repository._
