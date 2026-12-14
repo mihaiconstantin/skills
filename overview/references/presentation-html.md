@@ -12,6 +12,8 @@ The renderer uses [../templates/overview.html](../templates/overview.html).
 
 The template owns the page shell, theme CSS variables, sidebar, viewer script, and search dialog.
 
+`html_render.py` composes HTML fragments from `../templates/partials/` with `string.Template` from the Python standard library. Substitution is single-pass. The renderer escapes text and attributes before substitution. Highlighted code and composed child fragments stay raw. The renderer uses no third-party template engine.
+
 ## Viewer features
 
 The template must preserve these viewer features:
@@ -19,12 +21,19 @@ The template must preserve these viewer features:
 - Scrollable and collapsible sidebar.
 - Sidebar file-path filter.
 - Persistent directory tree with scroll synchronization and active-section indicator.
-- Collapsible directories, collapsible file sections, and collapse/expand-all control.
+- Collapsible directories with a folder collapse-all toggle.
+- Collapsible file sections with a section collapse/expand-all control.
 - Sticky file headers.
 - Per-file line numbers and code word-wrap toggle.
 - Copy controls for SHA-256, file code, the per-file Markdown block (heading, metadata comment, fenced code), and derived Markdown.
 - Light/dark theme toggle.
 - `Cmd/Ctrl+K` search dialog with path and source matching, arrow-key navigation, `Enter` to jump, and hit-line highlighting.
+
+## Active file
+
+The viewer uses one activation line, set to 18% of the scroll viewport and clamped between 72 and 180 pixels. The sidebar and current-section marker follow the section containing that line.
+
+A file selected by clicking a sidebar link, a search result, or a fragment link stays active while the scroll settles and until the user scrolls or selects another file. At the end of the document, the selected file wins. Without a selection, the section with the greatest visible height is active, with ties resolved by distance from the activation line and then document order.
 
 ## Document
 
@@ -43,6 +52,10 @@ The template also contains `%%OVERVIEW_*%%` tokens. Rendering uses single-pass s
 ## Tree
 
 The sidebar tree is `<nav class="tree">` with nested `<ul>` elements. Each directory is a `<details open>` element with a `<summary>`. Each file is `<a class="file-link" href="#<section id>">`, where the fragment matches its section `id`.
+
+Each directory name is preceded by a small clipboard icon button inside the same `<summary>` hover target, after the disclosure marker. Activating the button does not toggle the directory. It copies descendant file sections in sidebar order using the per-file Markdown format, including collapsed files and files hidden by the sidebar filter. Shift-activation copies only files directly in that directory, excluding nested directories. It omits the project heading and project structure.
+
+The tree header provides the same clipboard action for the implicit repository root. The root is not rendered as a folder node. By default, it copies every file section recursively; Shift-activation copies only files directly in the repository root. It omits the project heading and project structure.
 
 ## Sections
 
