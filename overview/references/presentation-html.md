@@ -1,18 +1,18 @@
 # HTML output
 
-This file implements [content-model.md](content-model.md). It owns `html` serialization only.
+This file defines the `html` serialization for [content-model.md](content-model.md).
 
 ## Output path
 
-The default output path is defined by the `html` row in [../SKILL.md](../SKILL.md).
+The `html` row in [../SKILL.md](../SKILL.md) defines the default output path.
 
 ## Template
 
 The renderer uses [../templates/overview.html](../templates/overview.html).
 
-The template owns the page shell, theme CSS variables, sidebar, viewer script, and search dialog.
+The template defines the page shell, theme CSS variables, sidebar, viewer script, and search dialog.
 
-`html_render.py` composes HTML fragments from `../templates/partials/` with `string.Template` from the Python standard library. Substitution is single-pass. The renderer escapes text and attributes before substitution. Highlighted code and composed child fragments stay raw. The renderer uses no third-party template engine.
+`html_render.py` composes HTML fragments from `../templates/partials/` with `string.Template` from the Python standard library. Substitution is single-pass. The renderer escapes text and attributes before substitution. Escaped source lines and composed child fragments stay raw. The renderer uses no third-party template engine.
 
 ## Viewer features
 
@@ -25,7 +25,7 @@ The template must preserve these viewer features:
 - Collapsible file sections with a section collapse/expand-all control.
 - Sticky file headers.
 - Per-file line numbers and code word-wrap toggle.
-- Copy controls for SHA-256, file code, the per-file Markdown block (heading, metadata comment, fenced code), and derived Markdown.
+- Copy controls for SHA-256, file code, the per-file Markdown block with heading, metadata comment, and fenced code, and derived Markdown.
 - Light/dark theme toggle.
 - `Cmd/Ctrl+K` search dialog with path and source matching, arrow-key navigation, `Enter` to jump, and hit-line highlighting.
 
@@ -33,7 +33,7 @@ The template must preserve these viewer features:
 
 The viewer uses one activation line, set to 18% of the scroll viewport and clamped between 72 and 180 pixels. The sidebar and current-section marker follow the section containing that line.
 
-A file selected by clicking a sidebar link, a search result, or a fragment link stays active while the scroll settles and until the user scrolls or selects another file. At the end of the document, the selected file wins. Without a selection, the section with the greatest visible height is active, with ties resolved by distance from the activation line and then document order.
+A file selected by clicking a sidebar link, a search result, or a fragment link stays active while the scroll settles and until the user scrolls or selects another file. At the end of the document, the selected file takes precedence. Without a selection, the section with the greatest visible height is active, with ties resolved by distance from the activation line and then document order.
 
 ## Document
 
@@ -47,7 +47,7 @@ The generation metadata comment appears immediately after `<body>`:
 
 Exclusion lists are percent-encoded and comma-separated.
 
-The template also contains `%%OVERVIEW_*%%` tokens. Rendering uses single-pass substitution, so literal token text inside substituted values (such as source sections) is never processed again.
+The template also contains `%%OVERVIEW_*%%` tokens. Rendering uses single-pass substitution, so literal token text inside substituted values, for example source sections, is never processed again.
 
 ## Tree
 
@@ -55,7 +55,7 @@ The sidebar tree is `<nav class="tree">` with nested `<ul>` elements. Each direc
 
 Each directory name is preceded by a small clipboard icon button inside the same `<summary>` hover target, after the disclosure marker. Activating the button does not toggle the directory. It copies descendant file sections in sidebar order using the per-file Markdown format, including collapsed files and files hidden by the sidebar filter. Shift-activation copies only files directly in that directory, excluding nested directories. It omits the project heading and project structure.
 
-The tree header provides the same clipboard action for the implicit repository root. The root is not rendered as a folder node. By default, it copies every file section recursively; Shift-activation copies only files directly in the repository root. It omits the project heading and project structure.
+The tree header provides the same clipboard action for the implicit repository root. The root is not rendered as a folder node. It copies every file section recursively by default. Holding Shift copies only files directly in the repository root. It omits the project heading and project structure.
 
 ## Sections
 
@@ -89,26 +89,26 @@ A placeholder section contains:
 
 `overview.py` parses this serialization during `--check` and `--update`. Preserve these structures:
 
-- A single `<title>Project - <folder name></title>`: `HtmlFormat.parse()` reads the project name from it. If absent, it falls back to `repository`.
-- Exactly one `<!-- overview ... -->` metadata comment: parsing fails without it, and its `files=<count>` must equal the number of sections.
+- The document has one `<title>Project - <folder name></title>` element. `HtmlFormat.parse()` reads the project name from it. If absent, it falls back to `repository`.
+- The document has exactly one `<!-- overview ... -->` metadata comment. Parsing fails without it. Its `files=<count>` must equal the number of sections.
 - Every `<section ...>` element in the document is parsed as a file section, regardless of `class`. Never use `<section>` for non-file template chrome. Never nest `<section>` tags. The parser matches the first closing `</section>`.
 - One `<div class="placeholder">TEXT</div>` per placeholder section. Do not nest elements inside it. Placeholder extraction stops at the first `</div>`.
 - All section attributes must be double-quoted. Every section has `data-path`, `data-sha256`, `data-bytes`, `data-type`, and `data-scope`. `data-gitlink` is optional. Parsing fails if `data-path`, `data-type`, or `data-scope` is missing or invalid. False staleness results from missing or unquoted `data-sha256` or `data-bytes`. False staleness also results from missing or unquoted `data-gitlink` on a submodule.
 
 ## Derived Markdown
 
-The template provides a second, viewer-only Markdown export. It is derived from the rendered DOM, not from [presentation-md.md](presentation-md.md) (`md` mode).
+The template provides a viewer-only Markdown export derived from the rendered DOM. It is separate from [presentation-md.md](presentation-md.md) for `md` mode.
 
-- The sidebar `Markdown` link opens the derived text as a raw `text/plain` document in a new tab (`target="_blank"`).
+- The sidebar `Markdown` link opens the derived text as a raw `text/plain` document in a new tab with `target="_blank"`.
 - The `Copy Markdown` button in the hero actions copies the same derived text to the clipboard.
 - Both use one template-local function.
 
-This export is intended for quick copy and paste. It is best effort and is not a canonical serialization, does not guarantee byte-for-byte equality with [presentation-md.md](presentation-md.md), and must not import or depend on the Markdown format.
+This export is for quick copy and paste. It is best effort, not a canonical serialization, and does not guarantee byte-for-byte equality with [presentation-md.md](presentation-md.md). It must not import or depend on the Markdown format.
 
 ## Syntax highlighting
 
 HTML output renders plain-text `<span class="line">...</span>` elements so the page displays immediately and works offline.
 
-The viewer lazily imports Shiki (`https://esm.sh/shiki@3`) with `github-light` and `github-dark`, maps unsupported languages to `text`, and highlights blocks on demand while loading each grammar once. If the CDN is unreachable, the plain-text markup stays intact.
+The viewer lazily imports Shiki from `https://esm.sh/shiki@3` with `github-light` and `github-dark`. It maps unsupported languages to `text` and highlights blocks on demand. It loads each grammar once. If the CDN is unreachable, the plain-text markup stays intact.
 
 Each line is a block `.line` element with no inter-line newline nodes, so lines do not double-space. Search and derived Markdown reconstruct line text by joining `.line` text with newlines. The code copy buttons copy the raw lines and the section Markdown block.
