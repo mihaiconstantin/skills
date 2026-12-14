@@ -684,13 +684,9 @@ class FileMetadata:
 @dataclass(slots=True)
 class SourceFile:
     path: str
-    scope: str
-    raw: bytes | None
     text: str | None
     note: str | None
     placeholder: bool
-    kind: str
-    gitlink: str | None
     metadata: FileMetadata
 
 
@@ -713,26 +709,18 @@ class SourceCollector:
             text = raw.decode("utf-8", "surrogateescape")
             return SourceFile(
                 path,
-                scope,
-                raw,
                 text,
                 None,
                 False,
-                "symlink",
-                None,
                 self._metadata(raw, "symlink", scope),
             )
         if b"\0" in raw:
             note = f"binary, not shown: {self._human_size(len(raw))}"
             return SourceFile(
                 path,
-                scope,
-                raw,
                 None,
                 note,
                 True,
-                "binary",
-                None,
                 self._metadata(raw, "binary", scope),
             )
         try:
@@ -741,24 +729,16 @@ class SourceCollector:
             note = f"binary, not UTF-8, not shown: {self._human_size(len(raw))}"
             return SourceFile(
                 path,
-                scope,
-                raw,
                 None,
                 note,
                 True,
-                "binary",
-                None,
                 self._metadata(raw, "binary", scope),
             )
         return SourceFile(
             path,
-            scope,
-            raw,
             text,
             None,
             False,
-            "text",
-            None,
             self._metadata(raw, "text", scope),
         )
 
@@ -773,13 +753,9 @@ class SourceCollector:
             target = os.readlink(path)
             return SourceFile(
                 rel,
-                scope,
-                os.fsencode(target),
                 target,
                 None,
                 False,
-                "symlink",
-                None,
                 self._metadata(os.fsencode(target), "symlink", scope),
             )
 
@@ -787,13 +763,9 @@ class SourceCollector:
             note = "directory or submodule, not shown"
             return SourceFile(
                 rel,
-                scope,
-                None,
                 None,
                 note,
                 True,
-                "submodule",
-                oid,
                 self._metadata(None, "submodule", scope, oid),
             )
 
@@ -814,13 +786,9 @@ class SourceCollector:
             note = f"unreadable: {error.strerror or error}"
             return SourceFile(
                 rel,
-                scope,
-                None,
                 None,
                 note,
                 True,
-                "unreadable",
-                None,
                 self._metadata(None, "unreadable", scope),
             )
 
@@ -828,26 +796,18 @@ class SourceCollector:
             note = "directory or submodule, not shown"
             return SourceFile(
                 rel,
-                scope,
-                None,
                 None,
                 note,
                 True,
-                "directory",
-                None,
                 self._metadata(None, "directory", scope),
             )
 
         note = "missing or not a regular file, not shown"
         return SourceFile(
             rel,
-            scope,
-            None,
             None,
             note,
             True,
-            "missing",
-            None,
             self._metadata(None, "missing", scope),
         )
 
@@ -1096,7 +1056,7 @@ class MarkdownFormat:
     def make_section(self, source):
         language = (
             "text"
-            if source.kind == "symlink" or source.placeholder
+            if source.metadata.kind == "symlink" or source.placeholder
             else language_for(Path(source.path), source.text or "")
         )
         return Section(
@@ -1162,7 +1122,7 @@ class HtmlFormat:
         languages = {
             source.path: (
                 "text"
-                if source.kind == "symlink"
+                if source.metadata.kind == "symlink"
                 else language_for(Path(source.path), source.text or "")
             )
             for source in sources
