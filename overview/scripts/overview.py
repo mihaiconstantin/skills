@@ -1176,7 +1176,6 @@ class HtmlFormat:
                 source.metadata,
                 self._renderer.section(
                     source,
-                    None,
                     languages[source.path],
                 ),
                 source.path,

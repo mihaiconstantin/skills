@@ -9,9 +9,7 @@ import re
 from urllib.parse import quote
 
 
-class MarkdownRenderer(object):
-    _path_code = None
-
+class MarkdownRenderer:
     def _metadata_line(self, metadata):
         parts = [
             f"sha256={metadata.sha256}",

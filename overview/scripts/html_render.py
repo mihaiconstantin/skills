@@ -15,8 +15,7 @@ from urllib.parse import quote
 
 # User-facing copy for the sidebar and file controls.
 # Change these values. Templates supply only markup.
-COPY_MARKDOWN_IDLE = "Copy Markdown"
-COPY_MARKDOWN_TEXT = "Copy Markdown"
+COPY_MARKDOWN = "Copy Markdown"
 ROOT_COPY_ARIA_LABEL = "Copy recursively all files"
 ROOT_COPY_TOOLTIP = (
     "Copy recursively • Shift to copy only files in the root"
@@ -34,15 +33,12 @@ BYTES_LABEL = "bytes"
 TYPE_LABEL = "type"
 SCOPE_LABEL = "scope"
 LANG_LABEL = "lang"
-SHA_COPY_IDLE = "copy"
-SHA_COPY_TEXT = "copy"
+SHA_COPY = "copy"
 COLLAPSE_FILE_TOOLTIP = "Collapse file"
 COLLAPSE_FILE_SYMBOL = "−"
 WRAP_TEXT = "wrap"
-CODE_COPY_IDLE = "copy code"
-CODE_COPY_TEXT = "copy code"
-MARKDOWN_COPY_IDLE = "copy markdown"
-MARKDOWN_COPY_TEXT = "copy markdown"
+CODE_COPY = "copy code"
+MARKDOWN_COPY = "copy markdown"
 PLACEHOLDER_NOTE = "not shown"
 NO_HEAD_TEXT = "none"
 
@@ -62,7 +58,7 @@ def _partial(template_name, **values):
     return Template(text).substitute(values)
 
 
-class HtmlRenderer(object):
+class HtmlRenderer:
     def _escape(self, value):
         return html.escape(str(value), quote=True)
 
@@ -120,16 +116,16 @@ class HtmlRenderer(object):
     def _copy_button(self, label, title):
         return _partial(
             "copy-button",
-            idle=self._escape(COPY_MARKDOWN_IDLE),
+            idle=self._escape(COPY_MARKDOWN),
             label=self._escape(label),
             title=self._escape(title),
-            text=self._escape(COPY_MARKDOWN_TEXT),
+            text=self._escape(COPY_MARKDOWN),
         )
 
     def root_copy(self):
         return self._copy_button(ROOT_COPY_ARIA_LABEL, ROOT_COPY_TOOLTIP)
 
-    def section(self, source, highlighted, language):
+    def section(self, source, language):
         section_id = self._section_id(source.path)
         display = self._escape(source.path)
         metadata = self._metadata_attrs(source.metadata)
@@ -146,8 +142,8 @@ class HtmlRenderer(object):
             type_label=self._escape(TYPE_LABEL),
             scope_label=self._escape(SCOPE_LABEL),
             language_label=self._escape(LANG_LABEL),
-            sha_copy_idle=self._escape(SHA_COPY_IDLE),
-            sha_copy_text=self._escape(SHA_COPY_TEXT),
+            sha_copy_idle=self._escape(SHA_COPY),
+            sha_copy_text=self._escape(SHA_COPY),
         )
         head = _partial(
             "file-head",
@@ -163,20 +159,15 @@ class HtmlRenderer(object):
                 note=self._escape(source.note or PLACEHOLDER_NOTE),
             )
         else:
-            code = (
-                highlighted
-                if highlighted is not None
-                else self._highlight_plain(source.text or "")
-            )
             body = _partial(
                 "code-block",
                 language=self._escape(language),
-                code=code,
+                code=self._highlight_plain(source.text or ""),
                 wrap_text=self._escape(WRAP_TEXT),
-                code_copy_idle=self._escape(CODE_COPY_IDLE),
-                code_copy_text=self._escape(CODE_COPY_TEXT),
-                markdown_copy_idle=self._escape(MARKDOWN_COPY_IDLE),
-                markdown_copy_text=self._escape(MARKDOWN_COPY_TEXT),
+                code_copy_idle=self._escape(CODE_COPY),
+                code_copy_text=self._escape(CODE_COPY),
+                markdown_copy_idle=self._escape(MARKDOWN_COPY),
+                markdown_copy_text=self._escape(MARKDOWN_COPY),
             )
         return _partial(
             "section",
