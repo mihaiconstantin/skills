@@ -582,7 +582,6 @@ class PathFilter:
                 exact_paths + [self.output_relative]
             )
         self.header_exact_paths = header_paths
-        self.exact_paths = exact_paths
         self._exact_set = set(exact_paths)
 
     def __init__(self, repository, options, path_code):
@@ -594,7 +593,6 @@ class PathFilter:
         self._stored_paths = []
         self.globs = []
         self.header_exact_paths = []
-        self.exact_paths = []
         self._exact_set = set()
         self.output_path = None
         self.output_relative = None
@@ -862,9 +860,9 @@ class TreeNode:
 
 
 class DirectoryTree:
-    def _build(self):
+    def _build(self, paths):
         root = TreeNode(".", {}, False)
-        for rel in self._paths:
+        for rel in paths:
             node = root
             for part in rel.split("/"):
                 child = node.children.get(part)
@@ -887,8 +885,7 @@ class DirectoryTree:
                 self._walk(child, full + "/", ordered)
 
     def __init__(self, paths):
-        self._paths = list(paths)
-        self.root = self._build()
+        self.root = self._build(paths)
 
     def ordered_paths(self):
         ordered = []
