@@ -12,7 +12,8 @@ import stat
 import subprocess
 import sys
 import tempfile
-from datetime import datetime, timezone
+from dataclasses import dataclass
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Protocol
 from urllib.parse import unquote
@@ -174,41 +175,19 @@ def language_for(path, body):
     return "text"
 
 
-class Options(object):
-    root = None
-    output = None
-    mode = "md"
-    operation = "write"
-    only = None
-    pick = None
-    include_untracked = None
-    include_ignored = None
-    excludes = None
-    exclude_paths = None
+@dataclass(slots=True)
+class Options:
+    root: str | None
+    output: str | None
+    mode: str
+    operation: str
+    only: list[str]
+    pick: str | None
+    include_untracked: list[str]
+    include_ignored: list[str]
+    excludes: list[str]
+    exclude_paths: list[str]
 
-    def __init__(
-        self,
-        root,
-        output,
-        mode,
-        operation,
-        only,
-        pick,
-        include_untracked,
-        include_ignored,
-        excludes,
-        exclude_paths,
-    ):
-        self.root = root
-        self.output = output
-        self.mode = mode
-        self.operation = operation
-        self.only = only
-        self.pick = pick
-        self.include_untracked = include_untracked
-        self.include_ignored = include_ignored
-        self.excludes = excludes
-        self.exclude_paths = exclude_paths
 
 
 class CommandLine(object):
@@ -720,53 +699,27 @@ class ScopeResolver(object):
         return "untracked"
 
 
-class FileMetadata(object):
-    sha256 = None
-    size = None
-    kind = None
-    scope = None
-    gitlink = None
-
-    def __init__(self, sha256, size, kind, scope, gitlink=None):
-        self.sha256 = sha256
-        self.size = size
-        self.kind = kind
-        self.scope = scope
-        self.gitlink = gitlink
+@dataclass(slots=True)
+class FileMetadata:
+    sha256: str
+    size: str
+    kind: str
+    scope: str
+    gitlink: str | None = None
 
 
-class SourceFile(object):
-    path = None
-    scope = None
-    raw = None
-    text = None
-    note = None
-    placeholder = False
-    kind = None
-    gitlink = None
-    metadata = None
+@dataclass(slots=True)
+class SourceFile:
+    path: str
+    scope: str
+    raw: bytes | None
+    text: str | None
+    note: str | None
+    placeholder: bool
+    kind: str
+    gitlink: str | None
+    metadata: FileMetadata
 
-    def __init__(
-        self,
-        path,
-        scope,
-        raw,
-        text,
-        note,
-        placeholder,
-        kind,
-        gitlink,
-        metadata,
-    ):
-        self.path = path
-        self.scope = scope
-        self.raw = raw
-        self.text = text
-        self.note = note
-        self.placeholder = placeholder
-        self.kind = kind
-        self.gitlink = gitlink
-        self.metadata = metadata
 
 
 class SourceCollector(object):
@@ -929,15 +882,12 @@ class SourceCollector(object):
         )
 
 
-class TreeNode(object):
-    name = None
-    children = None
-    is_file = False
+@dataclass(slots=True)
+class TreeNode:
+    name: str
+    children: dict[str, "TreeNode"]
+    is_file: bool
 
-    def __init__(self, name, children, is_file):
-        self.name = name
-        self.children = children
-        self.is_file = is_file
 
 
 class DirectoryTree(object):
@@ -978,47 +928,31 @@ class DirectoryTree(object):
         return ordered
 
 
-class Section(object):
-    path = None
-    metadata = None
-    raw = None
-    display = None
-    note = None
-
-    def __init__(self, path, metadata, raw, display, note):
-        self.path = path
-        self.metadata = metadata
-        self.raw = raw
-        self.display = display
-        self.note = note
+@dataclass(slots=True)
+class Section:
+    path: str
+    metadata: FileMetadata
+    raw: str
+    display: str
+    note: str | None
 
 
-class Generation(object):
-    head = None
-    generated = None
-    file_count = 0
-    excludes = None
-    exclude_paths = None
-
-    def __init__(self, head, generated, file_count, excludes, exclude_paths):
-        self.head = head
-        self.generated = generated
-        self.file_count = file_count
-        self.excludes = excludes
-        self.exclude_paths = exclude_paths
+@dataclass(slots=True)
+class Generation:
+    head: str
+    generated: str
+    file_count: int
+    excludes: list[str]
+    exclude_paths: list[str]
 
 
-class OverviewDocument(object):
-    name = None
-    generation = None
-    tree = None
-    sections = None
+@dataclass(slots=True)
+class OverviewDocument:
+    name: str
+    generation: Generation
+    tree: DirectoryTree
+    sections: dict[str, Section]
 
-    def __init__(self, name, generation, tree, sections):
-        self.name = name
-        self.generation = generation
-        self.tree = tree
-        self.sections = sections
 
 
 class OverviewFormat(Protocol):
@@ -1394,13 +1328,11 @@ class HtmlFormat(object):
         return self._path_code.unescape(html.unescape(display))
 
 
-class Change(object):
-    kind = None
-    path = None
+@dataclass(slots=True)
+class Change:
+    kind: str
+    path: str
 
-    def __init__(self, kind, path):
-        self.kind = kind
-        self.path = path
 
 
 class AtomicWriter(object):
@@ -1640,7 +1572,7 @@ class OverviewService(object):
     def _generation(self, files):
         return Generation(
             self._repository.head() or "none",
-            datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+            datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ"),
             len(files),
             self._path_filter.globs,
             self._path_filter.header_exact_paths,
