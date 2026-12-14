@@ -15,7 +15,6 @@ import tempfile
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import Protocol
 from urllib.parse import unquote
 
 from html_render import HtmlRenderer
@@ -924,34 +923,7 @@ class OverviewDocument:
     sections: dict[str, Section]
 
 
-
-class OverviewFormat(Protocol):
-    def parse(self, text: str) -> OverviewDocument:
-        ...
-
-    def read_generation(self, text: str) -> Generation:
-        ...
-
-    def make_section(self, source: SourceFile) -> Section:
-        ...
-
-    def make_sections(self, sources: list[SourceFile]) -> dict[str, Section]:
-        ...
-
-    def matches(self, section: Section, source: SourceFile) -> bool:
-        ...
-
-    def render(self, document: OverviewDocument) -> str:
-        ...
-
-    def decode_path(self, display: str) -> str:
-        ...
-
-
-class MarkdownFormat(object):
-    _path_code = None
-    _renderer = None
-
+class MarkdownFormat:
     def _decode_code_span(self, text):
         ticks = len(text) - len(text.lstrip("`"))
         if ticks == 0 or not text.endswith("`" * ticks):
@@ -1213,9 +1185,6 @@ class HtmlFormat:
             )
             for source in sources
         }
-
-    def make_section(self, source):
-        return self.make_sections([source])[source.path]
 
     def __init__(self, path_code, renderer):
         self._path_code = path_code
