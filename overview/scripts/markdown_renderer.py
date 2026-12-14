@@ -47,7 +47,7 @@ class MarkdownRenderer:
             last = index == len(entries) - 1
             lines.append(
                 f"{prefix}{'└── ' if last else '├── '}"
-                f"{self._path_code.display(child.name)}"
+                f"{self._display_path(child.name)}"
                 f"{'' if child.is_file else '/'}"
             )
             if child.children:
@@ -84,7 +84,7 @@ class MarkdownRenderer:
         return "<!-- overview " + " ".join(parts) + " -->"
 
     def section(self, source, language):
-        display = self._path_code.display(source.path)
+        display = self._display_path(source.path)
         heading = f"## {self._code_span(display)}"
         meta = self._metadata_line(source.metadata)
         note = self.note_line(source)
@@ -110,5 +110,5 @@ class MarkdownRenderer:
         )
         return "\n\n\n".join([prefix] + sections) + "\n"
 
-    def __init__(self, path_code):
-        self._path_code = path_code
+    def __init__(self, display_path):
+        self._display_path = display_path

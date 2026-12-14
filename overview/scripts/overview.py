@@ -188,142 +188,131 @@ class Options:
     exclude_paths: list[str]
 
 
-class CommandLine:
-    def _build_parser(self):
-        parser = argparse.ArgumentParser(
-            description="Write, check, or update a repository overview."
-        )
-        parser.add_argument(
-            "--root",
-            metavar="PATH",
-            help="repository root (default: the current repository)",
-        )
-        parser.add_argument(
-            "--output",
-            metavar="PATH",
-            help="overview file (required unless --list-untracked)",
-        )
-        parser.add_argument(
-            "--mode",
-            default="md",
-            metavar="MODE",
-            help="output mode (default: md)",
-        )
-        parser.add_argument(
-            "--force",
-            action="store_true",
-            help="rewrite an existing overview from scratch",
-        )
-        parser.add_argument(
-            "--check",
-            action="store_true",
-            help="report stale, added, and removed sections without writing",
-        )
-        parser.add_argument(
-            "--update",
-            action="store_true",
-            help="update only stale, added, and removed sections",
-        )
-        parser.add_argument(
-            "--only",
-            action="append",
-            default=[],
-            metavar="PATH",
-            help="limit --check or --update to one section (repeatable)",
-        )
-        parser.add_argument(
-            "--list-untracked",
-            action="store_true",
-            help="print index<TAB>path for untracked, non-ignored files and exit",
-        )
-        parser.add_argument(
-            "--pick",
-            metavar="LIST",
-            help='untracked indices from --list-untracked, for example "1,3-5,9"',
-        )
-        parser.add_argument(
-            "--include-untracked",
-            action="append",
-            default=[],
-            metavar="PATH",
-            help="add an untracked file by path (repeatable)",
-        )
-        parser.add_argument(
-            "--include-ignored",
-            action="append",
-            default=[],
-            metavar="PATHSPEC",
-            help="add ignored files matching a pathspec (repeatable)",
-        )
-        parser.add_argument(
-            "--exclude",
-            action="append",
-            default=[],
-            metavar="GLOB",
-            help="skip scope paths matching a glob (repeatable)",
-        )
-        parser.add_argument(
-            "--exclude-path",
-            action="append",
-            default=[],
-            metavar="PATH",
-            help="skip one exact repository-relative path (repeatable)",
-        )
-        return parser
+def parse_args(argv):
+    parser = argparse.ArgumentParser(
+        description="Write, check, or update a repository overview."
+    )
+    parser.add_argument(
+        "--root",
+        metavar="PATH",
+        help="repository root (default: the current repository)",
+    )
+    parser.add_argument(
+        "--output",
+        metavar="PATH",
+        help="overview file (required unless --list-untracked)",
+    )
+    parser.add_argument(
+        "--mode",
+        default="md",
+        metavar="MODE",
+        help="output mode (default: md)",
+    )
+    parser.add_argument(
+        "--force",
+        action="store_true",
+        help="rewrite an existing overview from scratch",
+    )
+    parser.add_argument(
+        "--check",
+        action="store_true",
+        help="report stale, added, and removed sections without writing",
+    )
+    parser.add_argument(
+        "--update",
+        action="store_true",
+        help="update only stale, added, and removed sections",
+    )
+    parser.add_argument(
+        "--only",
+        action="append",
+        default=[],
+        metavar="PATH",
+        help="limit --check or --update to one section (repeatable)",
+    )
+    parser.add_argument(
+        "--list-untracked",
+        action="store_true",
+        help="print index<TAB>path for untracked, non-ignored files and exit",
+    )
+    parser.add_argument(
+        "--pick",
+        metavar="LIST",
+        help='untracked indices from --list-untracked, for example "1,3-5,9"',
+    )
+    parser.add_argument(
+        "--include-untracked",
+        action="append",
+        default=[],
+        metavar="PATH",
+        help="add an untracked file by path (repeatable)",
+    )
+    parser.add_argument(
+        "--include-ignored",
+        action="append",
+        default=[],
+        metavar="PATHSPEC",
+        help="add ignored files matching a pathspec (repeatable)",
+    )
+    parser.add_argument(
+        "--exclude",
+        action="append",
+        default=[],
+        metavar="GLOB",
+        help="skip scope paths matching a glob (repeatable)",
+    )
+    parser.add_argument(
+        "--exclude-path",
+        action="append",
+        default=[],
+        metavar="PATH",
+        help="skip one exact repository-relative path (repeatable)",
+    )
+    args = parser.parse_args(argv)
+    if args.check and args.update:
+        parser.error("use either --check or --update")
+    if args.only and not (args.check or args.update):
+        parser.error("--only requires --check or --update")
+    if args.list_untracked and (args.check or args.update):
+        parser.error("--list-untracked cannot be combined with --check or --update")
+    if args.list_untracked and args.force:
+        parser.error("--list-untracked cannot be combined with --force")
+    if args.force and (args.check or args.update):
+        parser.error("--force cannot be combined with --check or --update")
+    if args.only and (
+        args.pick
+        or args.include_untracked
+        or args.include_ignored
+        or args.exclude
+        or args.exclude_path
+    ):
+        parser.error("--only cannot change scope; run a full update")
+    if not args.output and not args.list_untracked:
+        parser.error("--output is required for write, check, or update")
 
-    def _validate(self, parser, args):
-        if args.check and args.update:
-            parser.error("use either --check or --update")
-        if args.only and not (args.check or args.update):
-            parser.error("--only requires --check or --update")
-        if args.list_untracked and (args.check or args.update):
-            parser.error("--list-untracked cannot be combined with --check or --update")
-        if args.list_untracked and args.force:
-            parser.error("--list-untracked cannot be combined with --force")
-        if args.force and (args.check or args.update):
-            parser.error("--force cannot be combined with --check or --update")
-        if args.only and (
-            args.pick
-            or args.include_untracked
-            or args.include_ignored
-            or args.exclude
-            or args.exclude_path
-        ):
-            parser.error("--only cannot change scope; run a full update")
-        if not args.output and not args.list_untracked:
-            parser.error("--output is required for write, check, or update")
+    if args.list_untracked:
+        operation = "list"
+    elif args.check:
+        operation = "check"
+    elif args.update:
+        operation = "update"
+    elif args.force:
+        operation = "force"
+    else:
+        operation = "write"
 
-    def __init__(self, argv):
-        self._argv = list(argv)
-        self._parser = self._build_parser()
-
-    def parse(self):
-        args = self._parser.parse_args(self._argv)
-        self._validate(self._parser, args)
-
-        if args.list_untracked:
-            operation = "list"
-        elif args.check:
-            operation = "check"
-        elif args.update:
-            operation = "update"
-        elif args.force:
-            operation = "force"
-        else:
-            operation = "write"
-
-        return Options(
-            args.root,
-            args.output,
-            args.mode,
-            operation,
-            list(args.only),
-            args.pick,
-            list(args.include_untracked),
-            list(args.include_ignored),
-            list(args.exclude),
-            list(args.exclude_path),
-        )
+    return Options(
+        args.root,
+        args.output,
+        args.mode,
+        operation,
+        list(args.only),
+        args.pick,
+        list(args.include_untracked),
+        list(args.include_ignored),
+        list(args.exclude),
+        list(args.exclude_path),
+    )
 
 
 class GitRepository:
@@ -491,52 +480,53 @@ class GitRepository:
         return None
 
 
-class PathCode:
-    def display(self, rel):
-        return (
-            rel.replace("\\", "\\\\")
-            .replace("\n", "\\n")
-            .replace("\r", "\\r")
-            .replace("\t", "\\t")
-        )
+def display_path(rel):
+    return (
+        rel.replace("\\", "\\\\")
+        .replace("\n", "\\n")
+        .replace("\r", "\\r")
+        .replace("\t", "\\t")
+    )
 
-    def unescape(self, rel):
-        result = []
-        index = 0
-        while index < len(rel):
-            char = rel[index]
-            if char == "\\" and index + 1 < len(rel):
-                following = rel[index + 1]
-                if following == "\\":
-                    result.append("\\")
-                elif following == "n":
-                    result.append("\n")
-                elif following == "r":
-                    result.append("\r")
-                elif following == "t":
-                    result.append("\t")
-                else:
-                    result.append("\\")
-                    result.append(following)
-                index += 2
+
+def unescape_path(rel):
+    result = []
+    index = 0
+    while index < len(rel):
+        char = rel[index]
+        if char == "\\" and index + 1 < len(rel):
+            following = rel[index + 1]
+            if following == "\\":
+                result.append("\\")
+            elif following == "n":
+                result.append("\n")
+            elif following == "r":
+                result.append("\r")
+            elif following == "t":
+                result.append("\t")
             else:
-                result.append(char)
-                index += 1
-        return "".join(result)
+                result.append("\\")
+                result.append(following)
+            index += 2
+        else:
+            result.append(char)
+            index += 1
+    return "".join(result)
 
-    def normalize(self, rel):
-        if os.name == "nt":
-            rel = rel.replace("\\", "/")
-        while rel.startswith("./"):
-            rel = rel[2:]
-        if not rel or rel.startswith("/"):
-            return ""
-        if ".." in Path(rel).parts:
-            return ""
-        cleaned = posixpath.normpath(rel)
-        if cleaned == ".":
-            return ""
-        return cleaned.rstrip("/")
+
+def normalize_path(rel):
+    if os.name == "nt":
+        rel = rel.replace("\\", "/")
+    while rel.startswith("./"):
+        rel = rel[2:]
+    if not rel or rel.startswith("/"):
+        return ""
+    if ".." in Path(rel).parts:
+        return ""
+    cleaned = posixpath.normpath(rel)
+    if cleaned == ".":
+        return ""
+    return cleaned.rstrip("/")
 
 
 class PathFilter:
@@ -584,9 +574,8 @@ class PathFilter:
         self.header_exact_paths = header_paths
         self._exact_set = set(exact_paths)
 
-    def __init__(self, repository, options, path_code):
+    def __init__(self, repository, options):
         self._repository = repository
-        self._path_code = path_code
         self._cli_globs = self._canonical_globs(options.excludes)
         self._cli_paths = self._canonical_paths(options.exclude_paths)
         self._stored_globs = []
@@ -620,7 +609,7 @@ class PathFilter:
     def clean_argument(self, item):
         if Path(item).is_absolute():
             return ""
-        return self._path_code.normalize(item)
+        return normalize_path(item)
 
 
 class ScopeResolver:
@@ -959,7 +948,10 @@ class MarkdownFormat:
             fields.get("gitlink"),
         )
 
-    def _parse_overview(self, text):
+    def __init__(self, renderer):
+        self._renderer = renderer
+
+    def parse(self, text):
         lines = text.split("\n")
         if lines and lines[-1] == "":
             lines.pop()
@@ -990,7 +982,7 @@ class MarkdownFormat:
             if not lines[index].startswith("## "):
                 raise ValueError("unexpected line after a section")
             display = self._decode_code_span(lines[index][3:])
-            rel = self._path_code.unescape(display)
+            rel = unescape_path(display)
             if index + 2 >= len(lines):
                 raise ValueError("incomplete section")
             metadata = self._parse_metadata(lines[index + 1])
@@ -1029,24 +1021,6 @@ class MarkdownFormat:
             name, generation, DirectoryTree(sections.keys()), sections
         )
 
-    def _section_matches(self, section, source):
-        return (
-            section.metadata.sha256 == source.metadata.sha256
-            and section.metadata.size == source.metadata.size
-            and section.metadata.kind == source.metadata.kind
-            and section.metadata.scope == source.metadata.scope
-            and section.metadata.gitlink == source.metadata.gitlink
-            and section.display == self._path_code.display(source.path)
-            and section.note == self._renderer.note_line(source)
-        )
-
-    def __init__(self, path_code, renderer):
-        self._path_code = path_code
-        self._renderer = renderer
-
-    def parse(self, text):
-        return self._parse_overview(text)
-
     def read_generation(self, text):
         lines = text.split("\n", 2)
         if len(lines) < 2:
@@ -1063,7 +1037,7 @@ class MarkdownFormat:
             source.path,
             source.metadata,
             self._renderer.section(source, language),
-            self._path_code.display(source.path),
+            display_path(source.path),
             self._renderer.note_line(source),
         )
 
@@ -1071,13 +1045,17 @@ class MarkdownFormat:
         return {source.path: self.make_section(source) for source in sources}
 
     def matches(self, section, source):
-        return self._section_matches(section, source)
+        return (
+            section.metadata == source.metadata
+            and section.display == display_path(source.path)
+            and section.note == self._renderer.note_line(source)
+        )
 
     def render(self, document):
         return self._renderer.render(document)
 
     def decode_path(self, display):
-        return self._path_code.unescape(display)
+        return unescape_path(display)
 
 
 class HtmlFormat:
@@ -1141,8 +1119,7 @@ class HtmlFormat:
             for source in sources
         }
 
-    def __init__(self, path_code, renderer):
-        self._path_code = path_code
+    def __init__(self, renderer):
         self._renderer = renderer
 
     def parse(self, text):
@@ -1204,11 +1181,7 @@ class HtmlFormat:
     def matches(self, section, source):
         return (
             section.path == source.path
-            and section.metadata.sha256 == source.metadata.sha256
-            and section.metadata.size == source.metadata.size
-            and section.metadata.kind == source.metadata.kind
-            and section.metadata.scope == source.metadata.scope
-            and section.metadata.gitlink == source.metadata.gitlink
+            and section.metadata == source.metadata
             and section.note == (source.note if source.placeholder else None)
         )
 
@@ -1216,7 +1189,7 @@ class HtmlFormat:
         return self._renderer.render(document)
 
     def decode_path(self, display):
-        return self._path_code.unescape(html.unescape(display))
+        return unescape_path(html.unescape(display))
 
 
 @dataclass(slots=True)
@@ -1225,51 +1198,46 @@ class Change:
     path: str
 
 
-class AtomicWriter:
-    def write(self, path, text):
-        parent = path.parent
+def write_atomic(path, text):
+    parent = path.parent
+    try:
+        descriptor, temporary = tempfile.mkstemp(
+            prefix=f".{path.name}.", suffix=".tmp", dir=str(parent)
+        )
+    except OSError as error:
+        raise SystemExit(f"cannot write {path}: {error.strerror or error}")
+    try:
+        with os.fdopen(
+            descriptor,
+            "w",
+            encoding="utf-8",
+            errors="surrogateescape",
+            newline="",
+        ) as handle:
+            handle.write(text)
+        if path.exists():
+            os.chmod(temporary, stat.S_IMODE(path.stat().st_mode))
+        else:
+            os.chmod(temporary, 0o644)
+        os.replace(temporary, path)
+    except OSError as error:
         try:
-            descriptor, temporary = tempfile.mkstemp(
-                prefix=f".{path.name}.", suffix=".tmp", dir=str(parent)
-            )
-        except OSError as error:
-            raise SystemExit(f"cannot write {path}: {error.strerror or error}")
-        try:
-            with os.fdopen(
-                descriptor,
-                "w",
-                encoding="utf-8",
-                errors="surrogateescape",
-                newline="",
-            ) as handle:
-                handle.write(text)
-            if path.exists():
-                os.chmod(temporary, stat.S_IMODE(path.stat().st_mode))
-            else:
-                os.chmod(temporary, 0o644)
-            os.replace(temporary, path)
-        except OSError as error:
-            try:
-                os.unlink(temporary)
-            except OSError:
-                pass
-            raise SystemExit(f"cannot write {path}: {error.strerror or error}")
+            os.unlink(temporary)
+        except OSError:
+            pass
+        raise SystemExit(f"cannot write {path}: {error.strerror or error}")
 
 
 class ConsoleStatus:
-    def _change_path(self, change):
-        return change.path
-
     def _print_changes(self, changes):
-        for change in sorted(changes, key=self._change_path):
+        for change in sorted(changes, key=lambda change: change.path):
             print(
-                f"{change.kind} {self._path_code.display(change.path)}",
+                f"{change.kind} {display_path(change.path)}",
                 file=self._stream,
             )
 
-    def __init__(self, stream, path_code):
+    def __init__(self, stream):
         self._stream = stream
-        self._path_code = path_code
 
     def check(self, changes, exclusions_changed):
         if not changes and not exclusions_changed:
@@ -1308,7 +1276,7 @@ class ConsoleStatus:
 
     def untracked(self, index, rel):
         print(
-            f"{index}\t{self._path_code.display(rel)}",
+            f"{index}\t{display_path(rel)}",
             file=self._stream,
         )
 
@@ -1467,7 +1435,7 @@ class OverviewService:
         return self._format.render(document)
 
     def _write(self, text):
-        self._writer.write(self._path_filter.output_path, text)
+        write_atomic(self._path_filter.output_path, text)
 
     def _created(self, files, sources):
         placeholders = sum(1 for source in sources.values() if source.placeholder)
@@ -1598,7 +1566,6 @@ class OverviewService:
         scope,
         collector,
         format,
-        writer,
         status,
     ):
         self._options = options
@@ -1607,7 +1574,6 @@ class OverviewService:
         self._scope = scope
         self._collector = collector
         self._format = format
-        self._writer = writer
         self._status = status
 
     def run(self):
@@ -1660,18 +1626,17 @@ class OverviewService:
 
 
 if __name__ == "__main__":
-    options = CommandLine(sys.argv[1:]).parse()
-    path_code = PathCode()
+    options = parse_args(sys.argv[1:])
     repository = GitRepository(options.root)
     formats = {
-        "md": MarkdownFormat(path_code, MarkdownRenderer(path_code)),
-        "html": HtmlFormat(path_code, HtmlRenderer()),
+        "md": MarkdownFormat(MarkdownRenderer(display_path)),
+        "html": HtmlFormat(HtmlRenderer()),
     }
     if options.mode not in formats:
         print("unsupported mode: " + options.mode, file=sys.stderr)
         raise SystemExit(2)
 
-    path_filter = PathFilter(repository, options, path_code)
+    path_filter = PathFilter(repository, options)
     scope = ScopeResolver(repository, path_filter)
     collector = SourceCollector(repository)
     service = OverviewService(
@@ -1681,7 +1646,6 @@ if __name__ == "__main__":
         scope,
         collector,
         formats[options.mode],
-        AtomicWriter(),
-        ConsoleStatus(sys.stdout, path_code),
+        ConsoleStatus(sys.stdout),
     )
     raise SystemExit(service.run())
