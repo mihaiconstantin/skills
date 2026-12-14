@@ -6,6 +6,10 @@ This file implements [content-model.md](content-model.md). It owns `md` serializ
 
 The default output path is defined by the `md` row in [../SKILL.md](../SKILL.md).
 
+## Renderer
+
+`markdown_renderer.py` composes Markdown headers, metadata comments, fenced sections, and tree text. It has no repository, git, parsing, or highlighting dependencies. `MarkdownFormat` in `overview.py` owns parsing, matching, and orchestration.
+
 ## Document
 
 The first line is:
