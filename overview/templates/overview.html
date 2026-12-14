@@ -196,7 +196,7 @@
         .side-foot code { color: var(--sidebar-fg); }
         .side-foot a { color: var(--accent); text-decoration: none; }
         .side-foot a:hover { text-decoration: underline; }
-        main { overflow: auto; min-width: 0; scroll-behavior: smooth; }
+        main { overflow: auto; min-width: 0; }
         .hero { padding: 38px 46px 26px; max-width: 1260px; margin: 16px auto 0; border-bottom: 1px solid var(--border); }
         .eyebrow { font-size: 10px; font-weight: 750; letter-spacing: .13em; text-transform: uppercase; color: var(--accent); }
         h1 { margin: 8px 0 8px; font-size: clamp(24px, 3vw, 34px); line-height: 1.1; letter-spacing: -.025em; }
@@ -218,7 +218,7 @@
         .source-copy { padding: 6px 10px; font-size: 11.5px; }
         .source-copy:hover, .code-copy:hover, .code-wrap-toggle:hover { color: var(--fg); border-color: var(--muted); }
         .content { padding: 0 46px 90px; max-width: 1260px; margin-inline: auto; }
-        .section { padding: 20px 0 30px; border-bottom: 1px solid var(--border); scroll-margin-top: 10px; }
+        .section { padding: 20px 0 30px; border-bottom: 1px solid var(--border); scroll-margin-top: var(--activation-offset, 10px); }
         .section:last-child { border-bottom: 0; }
         .file-head {
             position: sticky; top: 0; z-index: 3;
@@ -457,6 +457,16 @@
         });
 
         let frame = 0;
+        let scrollFrame = 0;
+        let selectedSection = null;
+        let lastActive = sections[0] || null;
+        let programmaticScroll = false;
+        let ignoreScrollUntil = 0;
+        const scrollDuration = 180;
+        const activationRatio = 0.18;
+        const activationMin = 72;
+        const activationMax = 180;
+
         function activeScroller() {
             const style = getComputedStyle(main);
             if (style.overflowY === "visible") {
@@ -464,18 +474,104 @@
             }
             return main;
         }
-        function setActive() {
-            frame = 0;
-            if (!sections.length) return;
-            let current = sections[0];
-            for (const section of sections) {
-                if (section.getBoundingClientRect().top <= 150) current = section;
-                else break;
-            }
+        function activationOffset() {
             const scroller = activeScroller();
-            if (scroller.scrollTop + scroller.clientHeight >= scroller.scrollHeight - 4) {
-                current = sections[sections.length - 1];
+            const height = scroller.clientHeight || window.innerHeight;
+            return Math.max(activationMin, Math.min(height * activationRatio, activationMax));
+        }
+        function syncActivationOffset() {
+            document.documentElement.style.setProperty("--activation-offset", `${activationOffset()}px`);
+        }
+        function scrollerTop(scroller) {
+            return scroller === document.scrollingElement
+                ? 0
+                : scroller.getBoundingClientRect().top;
+        }
+        function visibleHeight(rect, scroller) {
+            const viewportTop = scrollerTop(scroller);
+            const viewportBottom = viewportTop + (scroller.clientHeight || window.innerHeight);
+            return Math.max(0, Math.min(rect.bottom, viewportBottom) - Math.max(rect.top, viewportTop));
+        }
+        function readingSection(scroller) {
+            const line = scrollerTop(scroller) + activationOffset();
+            if (line < sections[0].getBoundingClientRect().top) return sections[0];
+            for (const section of sections) {
+                const rect = section.getBoundingClientRect();
+                if (rect.top <= line && rect.bottom > line) return section;
             }
+            return lastActive || sections[0];
+        }
+        function dominantSection(scroller) {
+            const line = scrollerTop(scroller) + activationOffset();
+            let best = null;
+            let bestVisible = -1;
+            let bestDistance = Infinity;
+            for (const section of sections) {
+                const rect = section.getBoundingClientRect();
+                const visible = visibleHeight(rect, scroller);
+                const distance = Math.abs(rect.top - line);
+                if (
+                    visible > bestVisible + 0.5
+                    || (Math.abs(visible - bestVisible) <= 0.5 && distance < bestDistance)
+                ) {
+                    best = section;
+                    bestVisible = visible;
+                    bestDistance = distance;
+                }
+            }
+            return best || lastActive || sections[0];
+        }
+        function atBottom(scroller) {
+            return (
+                scroller.scrollHeight > scroller.clientHeight + 1
+                && scroller.scrollTop + scroller.clientHeight >= scroller.scrollHeight - 2
+            );
+        }
+        function finishNavigation() {
+            programmaticScroll = false;
+            ignoreScrollUntil = performance.now() + 120;
+            setActive();
+        }
+        function scrollToElement(target, block, section) {
+            selectedSection = section;
+            programmaticScroll = true;
+            const scroller = activeScroller();
+            const targetRect = target.getBoundingClientRect();
+            const viewportTop = scrollerTop(scroller);
+            let top = scroller.scrollTop + targetRect.top - viewportTop;
+            if (block === "center") {
+                top += targetRect.height / 2 - (scroller.clientHeight || window.innerHeight) / 2;
+            } else {
+                top -= activationOffset();
+            }
+            top = Math.max(0, Math.min(top, scroller.scrollHeight - scroller.clientHeight));
+            if (matchMedia("(prefers-reduced-motion: reduce)").matches) {
+                scroller.scrollTo({ top, behavior: "auto" });
+                finishNavigation();
+                return;
+            }
+            const from = scroller.scrollTop;
+            const distance = top - from;
+            if (Math.abs(distance) < 2) {
+                finishNavigation();
+                return;
+            }
+            cancelAnimationFrame(scrollFrame);
+            const started = performance.now();
+            const step = (now) => {
+                const progress = Math.min((now - started) / scrollDuration, 1);
+                const eased = 1 - Math.pow(1 - progress, 3);
+                scroller.scrollTo({ top: from + distance * eased, behavior: "auto" });
+                if (progress < 1) {
+                    scrollFrame = requestAnimationFrame(step);
+                } else {
+                    scrollFrame = 0;
+                    finishNavigation();
+                }
+            };
+            scrollFrame = requestAnimationFrame(step);
+        }
+        function renderActive(current) {
             const active = byId.get(current.id);
             if (!active) return;
             const previous = document.querySelector("section.current");
@@ -498,17 +594,72 @@
                 else if (linkRect.bottom > treeRect.bottom) tree.scrollTop += linkRect.bottom - treeRect.bottom;
             }
         }
+        function setActive() {
+            frame = 0;
+            if (!sections.length) return;
+            const scroller = activeScroller();
+            let current = selectedSection;
+            if (!current) {
+                current = atBottom(scroller) ? dominantSection(scroller) : readingSection(scroller);
+            }
+            if (!current) current = lastActive || sections[0];
+            lastActive = current;
+            renderActive(current);
+        }
+        function selectHashSection() {
+            if (!location.hash) {
+                selectedSection = null;
+                return null;
+            }
+            const section = document.getElementById(location.hash.slice(1));
+            if (!section || !sections.includes(section)) return null;
+            selectedSection = section;
+            ignoreScrollUntil = performance.now() + 200;
+            return section;
+        }
+        function cancelScroll() {
+            cancelAnimationFrame(scrollFrame);
+            scrollFrame = 0;
+            programmaticScroll = false;
+        }
+        function onUserScroll(event) {
+            if (event.target instanceof Element && event.target.closest(".sidebar")) return;
+            if (searchDialog.open) return;
+            selectedSection = null;
+            cancelScroll();
+            scheduleActive();
+        }
+        function onScroll() {
+            if (!programmaticScroll && performance.now() >= ignoreScrollUntil) {
+                selectedSection = null;
+            }
+            scheduleActive();
+        }
+        function onScrollKey(event) {
+            if (searchDialog.open) return;
+            if (event.target instanceof Element && event.target.closest("input, textarea, select, [contenteditable]")) return;
+            if (!["ArrowDown", "ArrowUp", "PageDown", "PageUp", "Home", "End", " "].includes(event.key)) return;
+            onUserScroll(event);
+        }
         function scheduleActive() {
             if (!frame) frame = requestAnimationFrame(setActive);
         }
-        main.addEventListener("scroll", scheduleActive, { passive: true });
-        window.addEventListener("scroll", scheduleActive, { passive: true });
-        window.addEventListener("resize", scheduleActive, { passive: true });
+        main.addEventListener("scroll", onScroll, { passive: true });
+        window.addEventListener("scroll", onScroll, { passive: true });
+        window.addEventListener("wheel", onUserScroll, { passive: true });
+        window.addEventListener("touchmove", onUserScroll, { passive: true });
+        window.addEventListener("keydown", onScrollKey);
+        window.addEventListener("resize", () => {
+            syncActivationOffset();
+            scheduleActive();
+        }, { passive: true });
         window.addEventListener("hashchange", () => {
             clearSearchHit();
+            if (!selectHashSection()) selectedSection = null;
             setActive();
-            setTimeout(setActive, 450);
         });
+        syncActivationOffset();
+        selectHashSection();
         setActive();
 
         function setSectionCollapsed(section, collapsed) {
@@ -552,9 +703,23 @@
         }
 
         for (const link of links) {
-            link.addEventListener("click", () => {
+            link.addEventListener("click", (event) => {
+                if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+                const section = document.getElementById(link.hash.slice(1));
+                if (!section) return;
+                event.preventDefault();
                 clearSearchHit();
-                expandSection(document.getElementById(link.hash.slice(1)));
+                expandSection(section);
+                selectedSection = section;
+                try {
+                    history.pushState(null, "", link.hash);
+                } catch {
+                    location.hash = link.hash;
+                    ignoreScrollUntil = performance.now() + 200;
+                    setActive();
+                    return;
+                }
+                scrollToElement(section, "start", section);
             });
         }
 
@@ -707,12 +872,11 @@
             if (target) {
                 searchHit = target;
                 target.classList.add("search-hit");
-                target.scrollIntoView({ behavior: "smooth", block: "center" });
+                scrollToElement(target, "center", section);
             } else {
-                section.scrollIntoView({ behavior: "smooth", block: "start" });
+                scrollToElement(section, "start", section);
             }
             history.replaceState(null, "", `#${id}`);
-            setTimeout(setActive, 450);
         }
 
         function openSearch() {
