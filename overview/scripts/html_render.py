@@ -28,17 +28,6 @@ TREE_COLLAPSE_TEXT = "Collapse"
 TREE_EXPAND_TEXT = "Expand"
 TREE_COLLAPSE_TOOLTIP = "Collapse all folders"
 TREE_EXPAND_TOOLTIP = "Expand all folders"
-SHA_LABEL = "sha256"
-BYTES_LABEL = "bytes"
-TYPE_LABEL = "type"
-SCOPE_LABEL = "scope"
-LANG_LABEL = "lang"
-SHA_COPY = "copy"
-COLLAPSE_FILE_TOOLTIP = "Collapse file"
-COLLAPSE_FILE_SYMBOL = "−"
-WRAP_TEXT = "wrap"
-CODE_COPY = "copy code"
-MARKDOWN_COPY = "copy markdown"
 PLACEHOLDER_NOTE = "not shown"
 NO_HEAD_TEXT = "none"
 
@@ -137,21 +126,12 @@ class HtmlRenderer:
             type=self._escape(source.metadata.kind),
             scope=self._escape(source.metadata.scope),
             language=self._escape(language),
-            sha_label=self._escape(SHA_LABEL),
-            bytes_label=self._escape(BYTES_LABEL),
-            type_label=self._escape(TYPE_LABEL),
-            scope_label=self._escape(SCOPE_LABEL),
-            language_label=self._escape(LANG_LABEL),
-            sha_copy_idle=self._escape(SHA_COPY),
-            sha_copy_text=self._escape(SHA_COPY),
         )
         head = _partial(
             "file-head",
             section_id=section_id,
             display=display,
             badges=badges,
-            collapse_title=self._escape(COLLAPSE_FILE_TOOLTIP),
-            collapse_symbol=self._escape(COLLAPSE_FILE_SYMBOL),
         )
         if source.placeholder:
             body = _partial(
@@ -163,11 +143,6 @@ class HtmlRenderer:
                 "code-block",
                 language=self._escape(language),
                 code=self._highlight_plain(source.text or ""),
-                wrap_text=self._escape(WRAP_TEXT),
-                code_copy_idle=self._escape(CODE_COPY),
-                code_copy_text=self._escape(CODE_COPY),
-                markdown_copy_idle=self._escape(MARKDOWN_COPY),
-                markdown_copy_text=self._escape(MARKDOWN_COPY),
             )
         return _partial(
             "section",
