@@ -1537,7 +1537,7 @@ class OverviewService:
         files = self._files(scope_map)
         sources = self._sources(files, scope_map, entries)
 
-        if force:
+        if force or existing is None:
             sections = self._format.make_sections(
                 [sources[rel] for rel in files]
             )
@@ -1547,13 +1547,6 @@ class OverviewService:
 
         changes = self._changes(existing, files, sources, scope_map)
         exclusions_changed = self._path_filter.exclusions_changed()
-        if existing is None:
-            sections = self._format.make_sections(
-                [sources[rel] for rel in files]
-            )
-            self._write(self._render(files, sections))
-            self._created(files, sources)
-            return
         if not changes and not exclusions_changed:
             self._status.update([], False)
             return
