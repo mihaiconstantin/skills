@@ -72,7 +72,7 @@
         .layout.sidebar-collapsed { grid-template-columns: 0 minmax(0, 1fr); }
         .layout.sidebar-collapsed .sidebar { visibility: hidden; }
         .sidebar {
-            display: flex; flex-direction: column; min-height: 0;
+            display: flex; flex-direction: column; min-height: 0; min-width: 0;
             background: var(--sidebar); color: var(--sidebar-fg);
             border-right: 1px solid var(--sidebar-border);
         }
@@ -124,6 +124,22 @@
             border: 1px solid var(--sidebar-border); border-radius: 4px;
             background: var(--sidebar-2); font-family: inherit; font-size: 9px; padding: 1px 4px;
         }
+        .tree-head {
+            display: flex; align-items: center; justify-content: space-between;
+            gap: 8px; padding: 0 8px 2px 14px;
+        }
+        .tree-head-label {
+            color: var(--sidebar-muted); font-size: 10px; font-weight: 750;
+            letter-spacing: .09em; text-transform: uppercase;
+        }
+        .tree-head-actions { display: flex; align-items: center; gap: 6px; margin-left: auto; }
+        .tree-toggle {
+            flex: 0 0 auto; border: 0; background: transparent; color: var(--sidebar-muted);
+            font: inherit; font-size: 10.5px; font-weight: 650; padding: 4px 2px;
+            white-space: nowrap; cursor: pointer;
+        }
+        .tree-toggle:hover { color: var(--sidebar-fg); }
+        .tree-toggle:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
         .tree { flex: 1; overflow: auto; padding: 4px 8px 16px; }
         .tree ul { list-style: none; margin: 0; padding: 0 0 0 13px; }
         .tree > ul { padding-left: 0; }
@@ -131,20 +147,46 @@
         .tree details > summary {
             list-style: none; cursor: pointer; user-select: none;
             display: flex; align-items: center; gap: 6px;
-            padding: 4px 7px; border-radius: 6px;
+            padding: 2px 7px; border-radius: 6px;
             color: var(--sidebar-fg); font-size: 12px; font-weight: 600;
+            min-height: 28px;
         }
         .tree details > summary::-webkit-details-marker { display: none; }
-        .tree details > summary::before { content: "▸"; color: var(--sidebar-muted); font-size: 10px; width: 10px; }
+        .tree details > summary::before { content: "▸"; color: var(--sidebar-muted); font-size: 10px; flex: 0 0 10px; }
         .tree details[open] > summary::before { content: "▾"; }
         .tree details > summary:hover { background: var(--hover); }
+        .tree .dir-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
         .tree a {
-            display: block; padding: 4px 7px 4px 23px; border-radius: 6px;
+            display: block; padding: 4px 7px 4px 51px; border-radius: 6px;
             color: var(--sidebar-fg); text-decoration: none; font-size: 12px;
             white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
         }
         .tree a:hover { background: var(--hover); color: var(--sidebar-fg); }
-        .tree a.active { background: var(--accent); color: #fff; }
+        .tree a.active {
+            background: var(--hover);
+            color: #000;
+        }
+        :root[data-theme="dark"] .tree a.active {
+            background: var(--accent-soft);
+            color: #fff;
+        }
+        .dir-copy {
+            flex: 0 0 auto; width: 22px; height: 22px;
+            display: grid; place-items: center; padding: 0;
+            border: 1px solid var(--sidebar-border); border-radius: 6px;
+            background: transparent; color: var(--sidebar-muted);
+            font: inherit; font-size: 14px; font-weight: 600; cursor: pointer;
+        }
+        .dir-copy:hover { color: var(--sidebar-fg); border-color: var(--sidebar-muted); }
+        .dir-copy:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+        .dir-copy svg, .dir-copy::after { grid-area: 1 / 1; }
+        .dir-copy[data-copy-state] svg { visibility: hidden; }
+        .dir-copy[data-copy-state]::after { content: "✓"; }
+        .dir-copy[data-copy-state="failed"]::after { content: "!"; }
+        .copy-feedback {
+            position: absolute; width: 1px; height: 1px; margin: -1px;
+            overflow: hidden; clip-path: inset(50%); white-space: nowrap;
+        }
         .empty { padding: 10px 14px 14px; color: var(--sidebar-muted); font-size: 11px; }
         .side-foot {
             border-top: 1px solid var(--sidebar-border); padding: 10px 14px 13px;
