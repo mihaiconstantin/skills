@@ -5,11 +5,9 @@ import argparse
 import fnmatch
 import hashlib
 import html
-import json
 import os
 import posixpath
 import re
-import shutil
 import stat
 import subprocess
 import sys
@@ -1254,102 +1252,6 @@ class HtmlFormat(object):
     _path_code = None
     _renderer = None
 
-    def _shiki_results(self, sources, languages):
-        if not sources:
-            return {}
-        helper = Path(__file__).resolve().parent / "highlight_shiki.mjs"
-        node = shutil.which("node")
-        npm = shutil.which("npm")
-        if not node:
-            raise SystemExit(
-                "html output requires Node.js 20 or newer: "
-                "node not found on PATH"
-            )
-        if not npm:
-            raise SystemExit(
-                "html output requires npm to install the Shiki highlighter"
-            )
-        items = [
-            {
-                "id": source.path,
-                "lang": languages[source.path],
-                "code": source.text or "",
-            }
-            for source in sources
-        ]
-        with tempfile.TemporaryDirectory(
-            prefix="overview-shiki-"
-        ) as modules:
-            try:
-                install = subprocess.run(
-                    [
-                        npm,
-                        "install",
-                        "--prefix",
-                        modules,
-                        "--no-save",
-                        "--no-package-lock",
-                        "--no-audit",
-                        "--no-fund",
-                        "--ignore-scripts",
-                        "--loglevel=error",
-                        "shiki",
-                    ],
-                    cwd=modules,
-                    text=True,
-                    capture_output=True,
-                    timeout=300,
-                    check=False,
-                )
-            except (OSError, ValueError, subprocess.SubprocessError) as error:
-                raise SystemExit(
-                    "html output could not install the Shiki highlighter: "
-                    f"{error}"
-                )
-            if install.returncode != 0:
-                detail = (install.stderr or install.stdout).strip()
-                if not detail:
-                    detail = f"npm exited {install.returncode}"
-                raise SystemExit(
-                    "html output could not install the Shiki highlighter: "
-                    + detail[:1000]
-                )
-            try:
-                completed = subprocess.run(
-                    [node, str(helper), "--root", modules],
-                    input=json.dumps({"items": items}, ensure_ascii=False),
-                    text=True,
-                    capture_output=True,
-                    timeout=120,
-                    check=False,
-                )
-            except (OSError, ValueError, subprocess.SubprocessError) as error:
-                raise SystemExit(f"html output highlighting failed: {error}")
-            if completed.returncode != 0:
-                lines = (completed.stderr or "").strip().splitlines()
-                reason = (
-                    lines[0] if lines else f"helper exited {completed.returncode}"
-                )
-                raise SystemExit(f"html output highlighting failed: {reason}")
-            try:
-                payload = json.loads(completed.stdout)
-            except (TypeError, ValueError):
-                raise SystemExit(
-                    "html output highlighting failed: invalid helper output"
-                )
-            results = (
-                payload.get("results") if isinstance(payload, dict) else None
-            )
-            if not isinstance(results, dict):
-                raise SystemExit(
-                    "html output highlighting failed: invalid helper output"
-                )
-            return {
-                key: value
-                for key, value in results.items()
-                if isinstance(key, str) and isinstance(value, str)
-            }
-
     def _parse_header(self, text):
         match = re.search(r"<!-- overview (.*?) -->", text, re.S)
         if not match:
@@ -1396,17 +1298,13 @@ class HtmlFormat(object):
             )
             for source in sources
         }
-        highlighted = self._shiki_results(
-            [source for source in sources if not source.placeholder],
-            languages,
-        )
         return {
             source.path: Section(
                 source.path,
                 source.metadata,
                 self._renderer.section(
                     source,
-                    highlighted.get(source.path),
+                    None,
                     languages[source.path],
                 ),
                 source.path,
