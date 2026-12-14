@@ -595,10 +595,8 @@ class PathFilter:
 
     def exclusions_changed(self):
         return (
-            self._canonical_globs(self._stored_globs + self._cli_globs)
-            != self._canonical_globs(self._stored_globs)
-            or self._canonical_paths(self._stored_paths + self._cli_paths)
-            != self._canonical_paths(self._stored_paths)
+            self.globs != self._stored_globs
+            or self.header_exact_paths != self._stored_paths
         )
 
     def allows(self, rel):
