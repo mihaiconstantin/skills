@@ -13,9 +13,7 @@ from string import Template
 from urllib.parse import quote
 
 
-# User-facing copy for the sidebar and file controls.
-# Change these values. Templates supply only markup.
-COPY_MARKDOWN = "Copy Markdown"
+# Reusable sidebar and state labels shared with templates.
 ROOT_COPY_ARIA_LABEL = "Copy recursively all files"
 ROOT_COPY_TOOLTIP = (
     "Copy recursively • Shift to copy only files in the root"
@@ -101,10 +99,8 @@ class HtmlRenderer:
     def _copy_button(self, label, title):
         return _partial(
             "copy-button",
-            idle=self._escape(COPY_MARKDOWN),
             label=self._escape(label),
             title=self._escape(title),
-            text=self._escape(COPY_MARKDOWN),
         )
 
     def root_copy(self):
