@@ -24,10 +24,6 @@ FOLDER_COPY_ARIA_LABEL = "Copy recursively for {path}/"
 FOLDER_COPY_TOOLTIP = (
     "Copy recursively • Shift to copy only files in this folder"
 )
-TREE_COLLAPSE_TEXT = "Collapse"
-TREE_EXPAND_TEXT = "Expand"
-TREE_COLLAPSE_TOOLTIP = "Collapse all folders"
-TREE_EXPAND_TOOLTIP = "Expand all folders"
 PLACEHOLDER_NOTE = "not shown"
 NO_HEAD_TEXT = "none"
 
@@ -210,14 +206,6 @@ class HtmlRenderer:
             "%%OVERVIEW_TITLE%%": self._escape(document.name),
             "%%OVERVIEW_HEADER%%": self._header_line(document.generation),
             "%%OVERVIEW_ROOT_COPY%%": self.root_copy(),
-            "%%OVERVIEW_TREE_COLLAPSE_TEXT%%": self._escape(TREE_COLLAPSE_TEXT),
-            "%%OVERVIEW_TREE_EXPAND_TEXT%%": self._escape(TREE_EXPAND_TEXT),
-            "%%OVERVIEW_TREE_COLLAPSE_TOOLTIP%%": self._escape(
-                TREE_COLLAPSE_TOOLTIP
-            ),
-            "%%OVERVIEW_TREE_EXPAND_TOOLTIP%%": self._escape(
-                TREE_EXPAND_TOOLTIP
-            ),
             "%%OVERVIEW_TREE%%": self.tree(document.tree),
             "%%OVERVIEW_SECTIONS%%": "\n".join(sections),
             "%%OVERVIEW_FILES%%": str(document.generation.file_count),

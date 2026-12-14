@@ -366,13 +366,13 @@
             <span class="tree-head-label">Files</span>
             <span class="tree-head-actions">
                 <button class="tree-toggle" id="tree-toggle" type="button"
-                    aria-controls="tree"
-                    data-collapse-text="%%OVERVIEW_TREE_COLLAPSE_TEXT%%"
-                    data-expand-text="%%OVERVIEW_TREE_EXPAND_TEXT%%"
-                    data-collapse-tooltip="%%OVERVIEW_TREE_COLLAPSE_TOOLTIP%%"
-                    data-expand-tooltip="%%OVERVIEW_TREE_EXPAND_TOOLTIP%%"
-                    title="%%OVERVIEW_TREE_COLLAPSE_TOOLTIP%%"
-                    aria-label="%%OVERVIEW_TREE_COLLAPSE_TOOLTIP%%">%%OVERVIEW_TREE_COLLAPSE_TEXT%%</button>
+                    aria-controls="tree" aria-expanded="true"
+                    data-collapse-text="Collapse"
+                    data-expand-text="Expand"
+                    data-collapse-tooltip="Collapse all folders"
+                    data-expand-tooltip="Expand all folders"
+                    title="Collapse all folders"
+                    aria-label="Collapse all folders">Collapse</button>
                 %%OVERVIEW_ROOT_COPY%%
             </span>
         </div>
@@ -687,6 +687,7 @@
             if (!treeToggle) return;
             if (!folderDetails.length) {
                 treeToggle.hidden = true;
+                treeToggle.setAttribute("aria-expanded", "false");
                 return;
             }
             const expanded = folderDetails.some((details) => details.open);
@@ -697,6 +698,7 @@
                 ? treeToggle.dataset.collapseTooltip
                 : treeToggle.dataset.expandTooltip;
             treeToggle.setAttribute("aria-label", treeToggle.title);
+            treeToggle.setAttribute("aria-expanded", String(expanded));
         }
 
         function expandSection(section) {
