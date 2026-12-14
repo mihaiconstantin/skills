@@ -189,11 +189,7 @@ class Options:
     exclude_paths: list[str]
 
 
-
-class CommandLine(object):
-    _argv = None
-    _parser = None
-
+class CommandLine:
     def _build_parser(self):
         parser = argparse.ArgumentParser(
             description="Write, check, or update a repository overview."
@@ -331,9 +327,7 @@ class CommandLine(object):
         )
 
 
-class GitRepository(object):
-    root = None
-
+class GitRepository:
     def _run(self, *arguments):
         result = subprocess.run(
             ["git", "-C", str(self.root), *arguments],
@@ -498,7 +492,7 @@ class GitRepository(object):
         return None
 
 
-class PathCode(object):
+class PathCode:
     def display(self, rel):
         return (
             rel.replace("\\", "\\\\")
@@ -546,20 +540,7 @@ class PathCode(object):
         return cleaned.rstrip("/")
 
 
-class PathFilter(object):
-    _repository = None
-    _path_code = None
-    _cli_globs = None
-    _cli_paths = None
-    _stored_globs = None
-    _stored_paths = None
-    _exact_set = None
-    globs = None
-    header_exact_paths = None
-    exact_paths = None
-    output_path = None
-    output_relative = None
-
+class PathFilter:
     def _canonical_globs(self, items):
         return sorted({item for item in items if item})
 
@@ -645,11 +626,7 @@ class PathFilter(object):
         return self._path_code.normalize(item)
 
 
-class ScopeResolver(object):
-    _repository = None
-    _path_filter = None
-    _path_code = None
-
+class ScopeResolver:
     def _clean_file(self, item):
         rel = self._path_filter.clean_argument(item)
         if not rel:
@@ -721,10 +698,7 @@ class SourceFile:
     metadata: FileMetadata
 
 
-
-class SourceCollector(object):
-    _repository = None
-
+class SourceCollector:
     def _human_size(self, size):
         if size < 1024:
             return f"{size} B"
@@ -889,11 +863,7 @@ class TreeNode:
     is_file: bool
 
 
-
-class DirectoryTree(object):
-    _paths = None
-    root = None
-
+class DirectoryTree:
     def _build(self):
         root = TreeNode(".", {}, False)
         for rel in self._paths:
@@ -1182,10 +1152,7 @@ class MarkdownFormat(object):
         return self._path_code.unescape(display)
 
 
-class HtmlFormat(object):
-    _path_code = None
-    _renderer = None
-
+class HtmlFormat:
     def _parse_header(self, text):
         match = re.search(r"<!-- overview (.*?) -->", text, re.S)
         if not match:
@@ -1334,8 +1301,7 @@ class Change:
     path: str
 
 
-
-class AtomicWriter(object):
+class AtomicWriter:
     def write(self, path, text):
         parent = path.parent
         try:
@@ -1366,10 +1332,7 @@ class AtomicWriter(object):
             raise SystemExit(f"cannot write {path}: {error.strerror or error}")
 
 
-class ConsoleStatus(object):
-    _stream = None
-    _path_code = None
-
+class ConsoleStatus:
     def _change_path(self, change):
         return change.path
 
@@ -1426,16 +1389,7 @@ class ConsoleStatus(object):
         )
 
 
-class OverviewService(object):
-    _options = None
-    _repository = None
-    _path_filter = None
-    _scope = None
-    _collector = None
-    _format = None
-    _writer = None
-    _status = None
-
+class OverviewService:
     def _path_exists(self, rel):
         path = self._repository.root / rel
         return path.exists() or path.is_symlink()
