@@ -359,7 +359,21 @@
         <div class="search">
             <input id="filter" type="search" placeholder="Filter files…" autocomplete="off" spellcheck="false" aria-label="Filter files">
         </div>
-        <nav class="tree" aria-label="Files">%%OVERVIEW_TREE%%</nav>
+        <div class="tree-head">
+            <span class="tree-head-label">Files</span>
+            <span class="tree-head-actions">
+                <button class="tree-toggle" id="tree-toggle" type="button"
+                    aria-controls="tree"
+                    data-collapse-text="%%OVERVIEW_TREE_COLLAPSE_TEXT%%"
+                    data-expand-text="%%OVERVIEW_TREE_EXPAND_TEXT%%"
+                    data-collapse-tooltip="%%OVERVIEW_TREE_COLLAPSE_TOOLTIP%%"
+                    data-expand-tooltip="%%OVERVIEW_TREE_EXPAND_TOOLTIP%%"
+                    title="%%OVERVIEW_TREE_COLLAPSE_TOOLTIP%%"
+                    aria-label="%%OVERVIEW_TREE_COLLAPSE_TOOLTIP%%">%%OVERVIEW_TREE_COLLAPSE_TEXT%%</button>
+                %%OVERVIEW_ROOT_COPY%%
+            </span>
+        </div>
+        <nav class="tree" id="tree" aria-label="Files">%%OVERVIEW_TREE%%</nav>
         <div class="empty" id="empty" hidden>No files match that filter.</div>
         <div class="side-foot">
             <span>head <code title="%%OVERVIEW_HEAD%%">%%OVERVIEW_HEAD_SHORT%%</code></span>
@@ -417,6 +431,8 @@
         const searchInput = document.getElementById("search-input");
         const searchResults = document.getElementById("search-results");
         const toggleAll = document.getElementById("toggle-all");
+        const treeToggle = document.getElementById("tree-toggle");
+        const folderDetails = Array.from(tree.querySelectorAll("details"));
 
         filter.addEventListener("input", () => {
             const query = filter.value.trim().toLowerCase();
@@ -431,6 +447,7 @@
                 }
             }
             empty.hidden = !query || files.some((item) => !item.hidden);
+            syncTreeToggle();
         });
         filter.addEventListener("keydown", (event) => {
             if (event.key === "Escape") {
@@ -512,6 +529,22 @@
             toggleAll.setAttribute("aria-expanded", String(expanded));
         }
 
+        function syncTreeToggle() {
+            if (!treeToggle) return;
+            if (!folderDetails.length) {
+                treeToggle.hidden = true;
+                return;
+            }
+            const expanded = folderDetails.some((details) => details.open);
+            treeToggle.textContent = expanded
+                ? treeToggle.dataset.collapseText
+                : treeToggle.dataset.expandText;
+            treeToggle.title = expanded
+                ? treeToggle.dataset.collapseTooltip
+                : treeToggle.dataset.expandTooltip;
+            treeToggle.setAttribute("aria-label", treeToggle.title);
+        }
+
         function expandSection(section) {
             if (!section || !section.classList.contains("is-collapsed")) return;
             setSectionCollapsed(section, false);
@@ -542,6 +575,18 @@
         try {
             if (localStorage.getItem("overview-sidebar") === "collapsed") setSidebar(true);
         } catch {}
+
+        for (const details of folderDetails) {
+            details.addEventListener("toggle", syncTreeToggle);
+        }
+        if (treeToggle) {
+            treeToggle.addEventListener("click", () => {
+                const collapse = folderDetails.some((details) => details.open);
+                for (const details of folderDetails) details.open = !collapse;
+                syncTreeToggle();
+            });
+            syncTreeToggle();
+        }
 
         for (const button of document.querySelectorAll(".file-toggle")) {
             button.addEventListener("click", () => {
@@ -861,10 +906,15 @@
         }
 
         function flash(button, copied) {
-            const idle = button.dataset.idle || button.textContent;
-            button.textContent = copied ? "Copied" : "Copy failed";
+            const label = button.querySelector(".copy-feedback") || button;
+            const idle = button.dataset.idle || label.textContent;
+            label.textContent = copied ? "Copied" : "Copy failed";
+            button.dataset.copyState = copied ? "copied" : "failed";
             clearTimeout(button._copyTimer);
-            button._copyTimer = setTimeout(() => { button.textContent = idle; }, 1200);
+            button._copyTimer = setTimeout(() => {
+                label.textContent = idle;
+                delete button.dataset.copyState;
+            }, 1200);
         }
 
         document.getElementById("copy-markdown").addEventListener("click", async (event) => {
@@ -878,6 +928,24 @@
             event.currentTarget.href = url;
             setTimeout(() => URL.revokeObjectURL(url), 60000);
         });
+
+        for (const button of document.querySelectorAll(".dir-copy")) {
+            button.addEventListener("click", async (event) => {
+                event.preventDefault();
+                event.stopPropagation();
+                const directory = button.closest(".dir-item");
+                const scope = directory || tree;
+                const links = Array.from(scope.querySelectorAll(".file-link")).filter(
+                    (link) => !event.shiftKey || (directory
+                        ? link.closest(".dir-item") === directory
+                        : link.closest(".dir-item") === null)
+                );
+                const text = links
+                    .map((link) => sectionMarkdown(document.getElementById(link.hash.slice(1))))
+                    .join("\n\n\n") + (links.length ? "\n" : "");
+                flash(button, await writeClipboard(text));
+            });
+        }
 
         for (const button of document.querySelectorAll(".code-wrap-toggle")) {
             button.addEventListener("click", () => {
