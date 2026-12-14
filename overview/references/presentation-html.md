@@ -22,7 +22,7 @@ The template must preserve these viewer features:
 - Sidebar file-path filter.
 - Persistent directory tree with scroll synchronization and active-section indicator.
 - Collapsible directories with a folder collapse-all toggle.
-- Collapsible file sections with a section collapse/expand-all control.
+- Collapsible file sections, collapsed by default, with a section collapse/expand-all control.
 - Sticky file headers.
 - Per-file line numbers and code word-wrap toggle.
 - Copy controls for SHA-256, file code, the per-file Markdown block with heading, metadata comment, and fenced code, and derived Markdown.
@@ -59,7 +59,7 @@ The tree header provides the same clipboard action for the implicit repository r
 
 ## Sections
 
-Each section is a `<section class="section">` element with these attributes:
+Each section is a `<section class="section is-collapsed">` element. The `is-collapsed` class hides the file body until expanded. Each section has these attributes:
 
 ```text
 id="<section id>" data-path="<relative path>" data-sha256="<hash>" data-bytes="<bytes>" data-type="<type>" data-scope="<scope>" [data-gitlink="<oid>"]

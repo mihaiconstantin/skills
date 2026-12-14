@@ -396,7 +396,7 @@
                 <span>generated <code>%%OVERVIEW_GENERATED%%</code></span>
             </div>
             <div class="source-actions">
-                <button class="source-copy" id="toggle-all" type="button" aria-expanded="true">Collapse all files</button>
+                <button class="source-copy" id="toggle-all" type="button" aria-expanded="false">Expand all files</button>
                 <button class="source-copy" id="copy-markdown" type="button" data-idle="Copy Markdown">Copy Markdown</button>
                 <button class="source-copy search-open" id="search-open" type="button" aria-label="Search all source text">Search all <kbd>⌘K</kbd></button>
             </div>
@@ -618,6 +618,7 @@
             if (!section || !sections.includes(section)) return null;
             selectedSection = section;
             ignoreScrollUntil = performance.now() + 200;
+            expandSection(section);
             return section;
         }
         function cancelScroll() {
@@ -662,6 +663,8 @@
             setActive();
         });
         syncActivationOffset();
+        for (const section of sections) setSectionCollapsed(section, true);
+        syncToggleAll();
         selectHashSection();
         setActive();
 
@@ -767,6 +770,10 @@
             });
         }
         if (toggleAll) {
+            toggleAll.setAttribute(
+                "aria-controls",
+                sections.map((section) => `${section.id}-body`).join(" "),
+            );
             toggleAll.addEventListener("click", () => {
                 const collapse = sections.some((section) => !section.classList.contains("is-collapsed"));
                 for (const section of sections) setSectionCollapsed(section, collapse);
