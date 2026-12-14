@@ -107,10 +107,8 @@ This export is intended for quick copy and paste. It is best effort and is not a
 
 ## Syntax highlighting
 
-HTML output starts with plain-text `<span class="line">...</span>` markup so the page renders immediately and works offline. A non-blocking initializer in the template lazily imports Shiki from the ESM CDN (`https://esm.sh/shiki@3`), creates one shared highlighter with the `github-light` and `github-dark` themes, and loads grammars only when code blocks approach the viewport.
+HTML output renders plain-text `<span class="line">...</span>` elements so the page displays immediately and works offline.
 
-The initializer resolves each section's `.code-label` against `bundledLanguages` and `bundledLanguagesInfo` aliases, falling back to `text` and skipping highlighting for unknown languages or blocks without `.line` spans. It observes `.code-wrap` blocks with `IntersectionObserver` using `rootMargin: "600px 0px"`, loads each needed language once on demand, and removes inter-line newline nodes so lines do not double-space.
+The viewer lazily imports Shiki (`https://esm.sh/shiki@3`) with `github-light` and `github-dark`, maps unsupported languages to `text`, and highlights blocks on demand while loading each grammar once. If the CDN is unreachable, the plain-text markup stays intact.
 
-HTML generation has no Node.js or npm requirement. If the page is offline or the CDN import fails, the initializer silently leaves the built-in plain-text fallback intact.
-
-Each line is a block `.line` element. Search and derived Markdown reconstruct line text by joining `.line` text with newlines. The code copy buttons copy the raw lines and the section Markdown block.
+Each line is a block `.line` element with no inter-line newline nodes, so lines do not double-space. Search and derived Markdown reconstruct line text by joining `.line` text with newlines. The code copy buttons copy the raw lines and the section Markdown block.
