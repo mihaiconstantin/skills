@@ -637,10 +637,9 @@ class ScopeResolver:
             raise SystemExit(f"expected a file: {item}")
         return rel
 
-    def __init__(self, repository, path_filter, path_code):
+    def __init__(self, repository, path_filter):
         self._repository = repository
         self._path_filter = path_filter
-        self._path_code = path_code
 
     def tracked_paths(self, entries):
         return [
@@ -1724,7 +1723,7 @@ if __name__ == "__main__":
         raise SystemExit(2)
 
     path_filter = PathFilter(repository, options, path_code)
-    scope = ScopeResolver(repository, path_filter, path_code)
+    scope = ScopeResolver(repository, path_filter)
     collector = SourceCollector(repository)
     service = OverviewService(
         options,
