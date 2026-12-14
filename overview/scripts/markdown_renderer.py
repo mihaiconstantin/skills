@@ -21,11 +21,6 @@ class MarkdownRenderer:
         parts.append(f"scope={metadata.scope}")
         return "<!-- " + " ".join(parts) + " -->"
 
-    def note_line(self, source):
-        if source.placeholder:
-            return f"<!-- {source.note} -->"
-        return None
-
     def _code_span(self, text):
         longest = max((len(run) for run in re.findall(r"`+", text)), default=0)
         ticks = "`" * (longest + 1)
@@ -83,6 +78,14 @@ class MarkdownRenderer:
             )
         return "<!-- overview " + " ".join(parts) + " -->"
 
+    def __init__(self, display_path):
+        self._display_path = display_path
+
+    def note_line(self, source):
+        if source.placeholder:
+            return f"<!-- {source.note} -->"
+        return None
+
     def section(self, source, language):
         display = self._display_path(source.path)
         heading = f"## {self._code_span(display)}"
@@ -109,6 +112,3 @@ class MarkdownRenderer:
             f"```text\n{self._tree_text(document.tree)}\n```"
         )
         return "\n\n\n".join([prefix] + sections) + "\n"
-
-    def __init__(self, display_path):
-        self._display_path = display_path

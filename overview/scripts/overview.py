@@ -1090,6 +1090,9 @@ class HtmlFormat:
             self._decode_excludes(fields.get("exclude_paths", "")),
         )
 
+    def __init__(self, renderer):
+        self._renderer = renderer
+
     def make_sections(self, sources):
         sources = list(sources)
         languages = {
@@ -1113,9 +1116,6 @@ class HtmlFormat:
             )
             for source in sources
         }
-
-    def __init__(self, renderer):
-        self._renderer = renderer
 
     def parse(self, text):
         generation = self._generation_from_header(text)
