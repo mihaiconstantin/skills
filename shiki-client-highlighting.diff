@@ -1,0 +1,394 @@
+diff --git a/overview/references/presentation-html.md b/overview/references/presentation-html.md
+index a6a1116..5dd70b4 100644
+--- a/overview/references/presentation-html.md
++++ b/overview/references/presentation-html.md
+@@ -107,10 +107,10 @@ This export is intended for quick copy and paste. It is best effort and is not a
+ 
+ ## Syntax highlighting
+ 
+-HTML output uses [highlight_shiki.mjs](../scripts/highlight_shiki.mjs), a batched Node helper. It loads Shiki once per invocation with the `github-light` and `github-dark` themes, loads only the distinct languages needed for the batch, and maps unsupported languages to `text`.
++HTML output starts with plain-text `<span class="line">...</span>` markup so the page renders immediately and works offline. A non-blocking initializer in the template lazily imports Shiki from the ESM CDN (`https://esm.sh/shiki@3`), creates one shared highlighter with the `github-light` and `github-dark` themes, and loads grammars only when code blocks approach the viewport.
+ 
+-HTML output requires Node.js 20 or newer and npm. `overview.py` installs the `shiki` package into a temporary directory for the run, invokes the helper with that directory as its module root, and removes the directory afterwards. Nothing is installed in the target repository.
++The initializer resolves each section's `.code-label` against `bundledLanguages` and `bundledLanguagesInfo` aliases, falling back to `text` and skipping highlighting for unknown languages or blocks without `.line` spans. It observes `.code-wrap` blocks with `IntersectionObserver` using `rootMargin: "600px 0px"`, loads each needed language once on demand, and removes inter-line newline nodes so lines do not double-space.
+ 
+-If `node` or `npm` is missing from `PATH`, or the install or helper fails, HTML generation stops with an error. There is no plain-text fallback.
++HTML generation has no Node.js or npm requirement. If the page is offline or the CDN import fails, the initializer silently leaves the built-in plain-text fallback intact.
+ 
+-Each line is a block `.line` element. The helper removes inter-line newline nodes so lines do not double-space. Search and derived Markdown reconstruct line text by joining `.line` text with newlines. The code copy buttons copy the raw lines and the section Markdown block.
++Each line is a block `.line` element. Search and derived Markdown reconstruct line text by joining `.line` text with newlines. The code copy buttons copy the raw lines and the section Markdown block.
+diff --git a/overview/scripts/highlight_shiki.mjs b/overview/scripts/highlight_shiki.mjs
+deleted file mode 100755
+index 3820e98..0000000
+--- a/overview/scripts/highlight_shiki.mjs
++++ /dev/null
+@@ -1,128 +0,0 @@
+-#!/usr/bin/env node
+-
+-import path from "node:path";
+-import { createRequire } from "node:module";
+-import { fileURLToPath, pathToFileURL } from "node:url";
+-
+-function parseArgs(argv) {
+-    let root = null;
+-    for (let index = 0; index < argv.length; index += 1) {
+-        if (argv[index] === "--root") {
+-            root = argv[index + 1] || null;
+-            index += 1;
+-        }
+-    }
+-    if (!root) {
+-        throw new Error("--root is required");
+-    }
+-    return { root: path.resolve(root) };
+-}
+-
+-async function loadShiki(scriptDir, root) {
+-    for (const base of [scriptDir, root]) {
+-        try {
+-            const requireFrom = createRequire(path.join(base, "resolve-overview.cjs"));
+-            const resolved = requireFrom.resolve("shiki");
+-            return await import(pathToFileURL(resolved).href);
+-        } catch {}
+-    }
+-    return await import("shiki");
+-}
+-
+-function languageResolver(shiki) {
+-    const bundled = shiki.bundledLanguages || {};
+-    const aliases = new Map();
+-    for (const info of shiki.bundledLanguagesInfo || []) {
+-        aliases.set(info.id, info.id);
+-        for (const alias of info.aliases || []) {
+-            aliases.set(alias, info.id);
+-        }
+-    }
+-    return (language) => {
+-        if (typeof language !== "string" || !language) {
+-            return "text";
+-        }
+-        const lower = language.toLowerCase();
+-        if (Object.hasOwn(bundled, lower)) {
+-            return lower;
+-        }
+-        if (aliases.has(lower)) {
+-            return aliases.get(lower);
+-        }
+-        if (Object.hasOwn(bundled, language)) {
+-            return language;
+-        }
+-        if (aliases.has(language)) {
+-            return aliases.get(language);
+-        }
+-        return "text";
+-    };
+-}
+-
+-async function readInput() {
+-    const chunks = [];
+-    for await (const chunk of process.stdin) {
+-        chunks.push(chunk);
+-    }
+-    const text = Buffer.concat(chunks).toString("utf8");
+-    if (!text.trim()) {
+-        throw new Error("expected JSON on stdin");
+-    }
+-    const parsed = JSON.parse(text);
+-    if (!parsed || !Array.isArray(parsed.items)) {
+-        throw new Error("expected an items array");
+-    }
+-    return parsed.items;
+-}
+-
+-function stripTrailingNewline(code) {
+-    return String(code ?? "").replace(/\r?\n$/, "");
+-}
+-
+-function innerCode(html) {
+-    const match = html.match(/<code\b[^>]*>([\s\S]*?)<\/code>/);
+-    if (!match) {
+-        throw new Error("Shiki output did not contain a code element");
+-    }
+-    return match[1].replace(/<\/span>\r?\n<span class="line">/g, '</span><span class="line">');
+-}
+-
+-async function main() {
+-    const { root } = parseArgs(process.argv.slice(2));
+-    const items = await readInput();
+-    if (!items.length) {
+-        process.stdout.write(JSON.stringify({ results: {} }) + "\n");
+-        return;
+-    }
+-
+-    const scriptDir = path.dirname(fileURLToPath(import.meta.url));
+-    const shiki = await loadShiki(scriptDir, root);
+-    const resolveLanguage = languageResolver(shiki);
+-    const languages = [...new Set(items.map((item) => resolveLanguage(item.lang)))];
+-    const highlighter = await shiki.createHighlighter({
+-        themes: ["github-light", "github-dark"],
+-        langs: languages,
+-    });
+-    const results = {};
+-    for (const item of items) {
+-        if (!item || typeof item.id !== "string") {
+-            throw new Error("every item needs a string id");
+-        }
+-        const html = highlighter.codeToHtml(stripTrailingNewline(item.code), {
+-            lang: resolveLanguage(item.lang),
+-            themes: {
+-                light: "github-light",
+-                dark: "github-dark",
+-            },
+-            defaultColor: "light",
+-        });
+-        results[item.id] = innerCode(html);
+-    }
+-    highlighter.dispose?.();
+-    process.stdout.write(JSON.stringify({ results }) + "\n");
+-}
+-
+-main().catch((error) => {
+-    process.stderr.write(`${error && error.stack ? error.stack : error}\n`);
+-    process.exit(1);
+-});
+diff --git a/overview/scripts/overview.py b/overview/scripts/overview.py
+index d4fe933..a2e2712 100755
+--- a/overview/scripts/overview.py
++++ b/overview/scripts/overview.py
+@@ -5,11 +5,9 @@ import argparse
+ import fnmatch
+ import hashlib
+ import html
+-import json
+ import os
+ import posixpath
+ import re
+-import shutil
+ import stat
+ import subprocess
+ import sys
+@@ -1254,102 +1252,6 @@ class HtmlFormat(object):
+     _path_code = None
+     _renderer = None
+ 
+-    def _shiki_results(self, sources, languages):
+-        if not sources:
+-            return {}
+-        helper = Path(__file__).resolve().parent / "highlight_shiki.mjs"
+-        node = shutil.which("node")
+-        npm = shutil.which("npm")
+-        if not node:
+-            raise SystemExit(
+-                "html output requires Node.js 20 or newer: "
+-                "node not found on PATH"
+-            )
+-        if not npm:
+-            raise SystemExit(
+-                "html output requires npm to install the Shiki highlighter"
+-            )
+-        items = [
+-            {
+-                "id": source.path,
+-                "lang": languages[source.path],
+-                "code": source.text or "",
+-            }
+-            for source in sources
+-        ]
+-        with tempfile.TemporaryDirectory(
+-            prefix="overview-shiki-"
+-        ) as modules:
+-            try:
+-                install = subprocess.run(
+-                    [
+-                        npm,
+-                        "install",
+-                        "--prefix",
+-                        modules,
+-                        "--no-save",
+-                        "--no-package-lock",
+-                        "--no-audit",
+-                        "--no-fund",
+-                        "--ignore-scripts",
+-                        "--loglevel=error",
+-                        "shiki",
+-                    ],
+-                    cwd=modules,
+-                    text=True,
+-                    capture_output=True,
+-                    timeout=300,
+-                    check=False,
+-                )
+-            except (OSError, ValueError, subprocess.SubprocessError) as error:
+-                raise SystemExit(
+-                    "html output could not install the Shiki highlighter: "
+-                    f"{error}"
+-                )
+-            if install.returncode != 0:
+-                detail = (install.stderr or install.stdout).strip()
+-                if not detail:
+-                    detail = f"npm exited {install.returncode}"
+-                raise SystemExit(
+-                    "html output could not install the Shiki highlighter: "
+-                    + detail[:1000]
+-                )
+-            try:
+-                completed = subprocess.run(
+-                    [node, str(helper), "--root", modules],
+-                    input=json.dumps({"items": items}, ensure_ascii=False),
+-                    text=True,
+-                    capture_output=True,
+-                    timeout=120,
+-                    check=False,
+-                )
+-            except (OSError, ValueError, subprocess.SubprocessError) as error:
+-                raise SystemExit(f"html output highlighting failed: {error}")
+-            if completed.returncode != 0:
+-                lines = (completed.stderr or "").strip().splitlines()
+-                reason = (
+-                    lines[0] if lines else f"helper exited {completed.returncode}"
+-                )
+-                raise SystemExit(f"html output highlighting failed: {reason}")
+-            try:
+-                payload = json.loads(completed.stdout)
+-            except (TypeError, ValueError):
+-                raise SystemExit(
+-                    "html output highlighting failed: invalid helper output"
+-                )
+-            results = (
+-                payload.get("results") if isinstance(payload, dict) else None
+-            )
+-            if not isinstance(results, dict):
+-                raise SystemExit(
+-                    "html output highlighting failed: invalid helper output"
+-                )
+-            return {
+-                key: value
+-                for key, value in results.items()
+-                if isinstance(key, str) and isinstance(value, str)
+-            }
+-
+     def _parse_header(self, text):
+         match = re.search(r"<!-- overview (.*?) -->", text, re.S)
+         if not match:
+@@ -1396,17 +1298,13 @@ class HtmlFormat(object):
+             )
+             for source in sources
+         }
+-        highlighted = self._shiki_results(
+-            [source for source in sources if not source.placeholder],
+-            languages,
+-        )
+         return {
+             source.path: Section(
+                 source.path,
+                 source.metadata,
+                 self._renderer.section(
+                     source,
+-                    highlighted.get(source.path),
++                    None,
+                     languages[source.path],
+                 ),
+                 source.path,
+diff --git a/overview/templates/overview.html b/overview/templates/overview.html
+index d83adcf..99a0191 100644
+--- a/overview/templates/overview.html
++++ b/overview/templates/overview.html
+@@ -1154,6 +1154,98 @@
+             syncThemeButton();
+         });
+         syncThemeButton();
++
++        void (async () => {
++            try {
++                const shiki = await import("https://esm.sh/shiki@3");
++                const bundled = shiki.bundledLanguages || {};
++                const aliases = new Map();
++                for (const info of shiki.bundledLanguagesInfo || []) {
++                    aliases.set(info.id, info.id);
++                    for (const alias of info.aliases || []) aliases.set(alias, info.id);
++                }
++                function resolveLanguage(language) {
++                    if (typeof language !== "string" || !language) return "text";
++                    const lower = language.toLowerCase();
++                    if (Object.hasOwn(bundled, lower)) return lower;
++                    if (aliases.has(lower)) return aliases.get(lower);
++                    if (Object.hasOwn(bundled, language)) return language;
++                    if (aliases.has(language)) return aliases.get(language);
++                    return "text";
++                }
++                const highlighter = await shiki.createHighlighter({
++                    themes: ["github-light", "github-dark"],
++                    langs: [],
++                });
++                const languageLoads = new Map();
++                function loadLanguage(lang) {
++                    if (!languageLoads.has(lang)) {
++                        languageLoads.set(lang, highlighter.loadLanguage(lang));
++                    }
++                    return languageLoads.get(lang);
++                }
++                const blocks = [];
++                const blockLanguages = new WeakMap();
++                for (const block of document.querySelectorAll(".code-wrap")) {
++                    const code = block.querySelector("code");
++                    const lines = code ? code.querySelectorAll(".line") : [];
++                    if (!code || !lines.length) continue;
++                    const label = block.querySelector(".code-label");
++                    const lang = resolveLanguage(label ? label.textContent.trim() : "text");
++                    if (lang === "text") continue;
++                    blocks.push(block);
++                    blockLanguages.set(block, lang);
++                }
++                if (!blocks.length) return;
++                async function highlightBlock(block) {
++                    const code = block.querySelector("code");
++                    if (!code) return;
++                    const lines = Array.from(code.querySelectorAll(".line"));
++                    if (!lines.length) return;
++                    const codeText = lines.map((line) => line.textContent).join("\n");
++                    const lang = blockLanguages.get(block);
++                    await loadLanguage(lang);
++                    const html = highlighter.codeToHtml(codeText, {
++                        lang,
++                        themes: {
++                            light: "github-light",
++                            dark: "github-dark",
++                        },
++                        defaultColor: "light",
++                    });
++                    const match = html.match(/<code\b[^>]*>([\s\S]*?)<\/code>/);
++                    if (!match) return;
++                    const hitIndex = Array.from(code.querySelectorAll(".line"))
++                        .findIndex((line) => line.classList.contains("search-hit"));
++                    const inner = match[1].replace(/<\/span>\r?\n<span class="line">/g, '</span><span class="line">');
++                    code.innerHTML = inner;
++                    if (hitIndex >= 0) {
++                        const nextHit = code.querySelectorAll(".line")[hitIndex] || null;
++                        if (nextHit) nextHit.classList.add("search-hit");
++                        searchHit = nextHit;
++                    }
++                }
++                const pending = new WeakSet();
++                const observer = new IntersectionObserver((entries) => {
++                    for (const entry of entries) {
++                        if (!entry.isIntersecting) continue;
++                        const block = entry.target;
++                        if (pending.has(block)) continue;
++                        pending.add(block);
++                        highlightBlock(block)
++                            .catch(() => {})
++                            .finally(() => {
++                                pending.delete(block);
++                                observer.unobserve(block);
++                            });
++                    }
++                }, {
++                    root: activeScroller() === main ? main : null,
++                    rootMargin: "600px 0px",
++                });
++                for (const block of blocks) observer.observe(block);
++            } catch {}
++        })();
+     })();
+ </script>
+ </body>
