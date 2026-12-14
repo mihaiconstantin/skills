@@ -611,17 +611,6 @@ class PathFilter:
 
 
 class ScopeResolver:
-    def _clean_file(self, item):
-        rel = self._path_filter.clean_argument(item)
-        if not rel:
-            raise SystemExit(f"expected a repository-relative path: {item}")
-        path = self._repository.root / rel
-        if not path.exists() and not path.is_symlink():
-            raise SystemExit(f"no such file: {item}")
-        if path.is_dir() and not path.is_symlink():
-            raise SystemExit(f"expected a file: {item}")
-        return rel
-
     def __init__(self, repository, path_filter):
         self._repository = repository
         self._path_filter = path_filter
@@ -643,7 +632,15 @@ class ScopeResolver:
         )
 
     def include_untracked(self, item):
-        return self._clean_file(item)
+        rel = self._path_filter.clean_argument(item)
+        if not rel:
+            raise SystemExit(f"expected a repository-relative path: {item}")
+        path = self._repository.root / rel
+        if not path.exists() and not path.is_symlink():
+            raise SystemExit(f"no such file: {item}")
+        if path.is_dir() and not path.is_symlink():
+            raise SystemExit(f"expected a file: {item}")
+        return rel
 
     def include_ignored(self, pathspec):
         matches = self._repository.ignored_paths(pathspec)
